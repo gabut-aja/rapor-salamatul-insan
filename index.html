@@ -1533,7 +1533,7 @@ function htmlTahfizh(r, p) {
   var isiTotal = !ht ? '—'
     : ht.sumber === 'gabungan' ? String(ht.rata)
     : ('Total: ' + ht.total + (ht.jumlah > 1 ? ' &nbsp;|&nbsp; Rata-rata: ' + ht.rata : ''));
-  var barisTotal = '<tr><td class="total" colspan="2">' + labelTotal + '</td>' +
+  var barisTotal = '<tr><td class="total" colspan="2" style="text-align:left">' + labelTotal + '</td>' +
     '<td class="total tengah">' + isiTotal + '</td>' +
     '<td class="total tengah">' + (ht ? esc(ht.predikat) : '—') + '</td></tr>';
   var kosong = { juz: '', sambung: '', tasmi: '' };
