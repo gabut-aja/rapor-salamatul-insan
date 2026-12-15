@@ -196,7 +196,7 @@ table.nilai tr.pilih td{background:var(--hijau-soft)!important}
 @keyframes muat{0%{transform:translateX(-100%)}100%{transform:translateX(400%)}}
 
 /* rapor */
-.rapor-kertas{width:210mm;max-width:100%;min-height:297mm;margin:0 auto;background:#fff;padding:10mm 15mm;color:#16231E;font-size:12px;box-shadow:0 2px 12px rgba(0,0,0,.08);display:flex;flex-direction:column;gap:10px}
+.rapor-kertas{width:210mm;max-width:100%;min-height:297mm;margin:0 auto;background:#fff;padding:24px 26px;color:#16231E;font-size:12px;box-shadow:0 2px 12px rgba(0,0,0,.08);display:flex;flex-direction:column;gap:10px}
 .rapor-judul{text-align:center;font-size:14px;font-weight:700;letter-spacing:1px}
 .rapor-id{display:grid;grid-template-columns:1fr 1fr;gap:4px 28px}
 .rapor-id div{display:flex}
@@ -232,9 +232,8 @@ table.rp th{border-bottom:2px solid #C8962E}
 .pdf .pdf-judul{text-align:center;font-size:14px;font-weight:700;letter-spacing:1px}
 .pdf .pdf-kepala{display:flex;justify-content:space-between;gap:10px;border-bottom:2px solid #C8962E;padding:0 0 .45em;font-weight:700;font-size:.88em;color:var(--gelap)}
 .pdf .rapor-juz td{height:auto;padding:4px 6px}
-.pdf table.rp.kes-tb{font-size:10.5px}
-.pdf table.rp.kes-tb th,.pdf table.rp.kes-tb td{padding:4.5px 5.5px;line-height:1.3}
-.pdf table.rp.kes-tb td.aspek-ks{white-space:nowrap}
+.pdf table.rp.kes-tb{font-size:10px}
+.pdf table.rp.kes-tb th,.pdf table.rp.kes-tb td{padding:4px 5px;line-height:1.3}
 .pdf table.rp th{text-align:left}
 .pdf table.rp th.tengah{text-align:center}
 .pdf table.rp tr.gabung td,.pdf table.rp td.total{background:#EAE6DB;font-weight:700}
@@ -253,6 +252,7 @@ table.rp th{border-bottom:2px solid #C8962E}
 #areaCetak table.rp th,#areaCetak table.rp td{padding:.3em .55em;line-height:1.3}
 #areaCetak table.rp.kes-tb{font-size:calc(var(--hrf,12px) * .88)}
 #areaCetak table.rp.kes-tb th,#areaCetak table.rp.kes-tb td{padding:.32em .42em;line-height:1.28}
+#areaCetak table.rp.kes-tb td.aspek-ks{white-space:nowrap}
 #areaCetak.ukur{display:block;position:absolute;left:-10000px;top:0}
 
 /* ---------- responsif ---------- */
