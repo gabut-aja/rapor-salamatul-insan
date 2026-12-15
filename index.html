@@ -1309,6 +1309,24 @@ function bobotPredikatAkademik(kkm) {
     'Perlu Bimbingan': Math.max(0, kkm - 15)
   };
 }
+function hitungJuzDariTeks(teks) {
+  var s = String(teks || '').trim();
+  if (!s) return null;
+  var total = 0, cocok = false;
+  var mj = /(\d+(?:[.,]\d+)?)\s*Juz\b/i.exec(s);
+  if (mj) { total += Number(mj[1].replace(',', '.')); cocok = true; }
+  var mh = /(\d+)\s*(?:Hlm|Halaman)\b/i.exec(s);
+  if (mh) { total += Number(mh[1]) / 20; cocok = true; }
+  return cocok ? total : null;
+}
+function predikatCapaianJuz(teks) {
+  var j = hitungJuzDariTeks(teks);
+  if (j === null) return '';
+  if (j > 5) return 'Sangat Baik';
+  if (j >= 5) return 'Baik';
+  if (j >= 2.5) return 'Cukup';
+  return 'Perlu Bimbingan';
+}
 function hitungTotalTahfizh(t, kkm) {
   t = t || {};
   kkm = Number(kkm || 75);
@@ -1533,8 +1551,8 @@ function htmlTahfizh(r, p) {
     identitasPdf(r, p) +
     '<div class="seksi">A. RINGKASAN CAPAIAN TAHFIZH</div>' +
     '<table class="rp sambung"><thead><tr><th style="width:28px" class="tengah">No</th><th style="width:210px">Aspek Penilaian Tahfizh</th><th class="tengah">Capaian</th><th class="tengah" style="width:150px">Predikat / Nilai</th></tr></thead><tbody>' +
-      baris(1, 'Capaian Ziyadah Semester Ini', t.ziyadah_semester, t.predikat_ziyadah, true) +
-      baris(2, 'Total Hafalan Keseluruhan', t.total_hafalan, t.predikat_total, true) +
+      baris(1, 'Capaian Ziyadah Semester Ini', t.ziyadah_semester, predikatCapaianJuz(t.ziyadah_semester) || t.predikat_ziyadah, true) +
+      baris(2, 'Total Hafalan Keseluruhan', t.total_hafalan, predikatCapaianJuz(t.total_hafalan) || t.predikat_total, true) +
       '<tr><td class="tengah">3</td><td>Ziyadah Terakhir</td><td class="tengah">' + v(t.terakhir_posisi) + '</td><td class="tengah">' + v(t.terakhir_ayat) + '</td></tr>' +
       baris(4, 'Ujian Tasmi’', t.tasmi_cakupan, t.nilai_tasmi, true) +
       baris(5, 'Munaqasyah Sambung Ayat', t.sambung_cakupan, t.nilai_sambung, true) +
@@ -1551,7 +1569,7 @@ function identitasPdf(r, p) {
   return '<div class="rapor-id">' +
     baris('Nama Santri', esc(r.santri.nama)) + baris('Semester', esc(semester)) +
     baris('NIS', esc(r.santri.nis || '...........................')) + baris('Tahun Ajaran', esc(p.tahun_pelajaran)) +
-    baris('Kelas', esc(r.santri.kelas) + ' SMA') + baris('Periode Penilaian', esc(p.periode_penilaian || '—')) + '</div>';
+    baris('Kelas', esc(r.santri.kelas) + ' SMA') + baris('Musyrif', esc((r.kesantrian && r.kesantrian.musyrif) || '—')) + '</div>';
 }
 
 
