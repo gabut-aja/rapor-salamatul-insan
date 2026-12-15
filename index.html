@@ -196,7 +196,9 @@ table.nilai tr.pilih td{background:var(--hijau-soft)!important}
 @keyframes muat{0%{transform:translateX(-100%)}100%{transform:translateX(400%)}}
 
 /* rapor */
-.rapor-kertas{width:210mm;max-width:100%;min-height:297mm;margin:0 auto;background:#fff;padding:24px 26px;color:#16231E;font-size:12px;box-shadow:0 2px 12px rgba(0,0,0,.08);display:flex;flex-direction:column;gap:10px}
+.rapor-kertas{position:relative;width:210mm;max-width:100%;min-height:297mm;margin:0 auto;background:#fff;padding:38px 26px 24px 26px;color:#16231E;font-size:12px;box-shadow:0 2px 12px rgba(0,0,0,.08);display:flex;flex-direction:column;gap:10px}
+.rapor-kertas>*:not(.rapor-wm){position:relative;z-index:1}
+.rapor-wm{position:absolute;top:54%;left:50%;transform:translate(-50%,-50%);width:105mm;max-width:58%;height:auto;opacity:.08;pointer-events:none;z-index:0;user-select:none}
 .rapor-judul{text-align:center;font-size:14px;font-weight:700;letter-spacing:1px}
 .rapor-id{display:grid;grid-template-columns:1.38fr 1fr;gap:4px 16px}
 .rapor-id div{display:flex}
@@ -245,7 +247,7 @@ table.rp th{border-bottom:2px solid #C8962E}
 .pdf>.sambung{margin-top:-10px}
 #areaCetak{display:none}
 /* lembar cetak: selalu selebar & setinggi A4; ukuran huruf diatur paskanLembar() */
-#areaCetak .rapor-kertas{box-shadow:none;width:210mm;max-width:none;height:296.5mm;min-height:0;overflow:hidden;margin:0;padding:10mm 12mm;gap:10px;font-size:var(--hrf,12px);break-after:page}
+#areaCetak .rapor-kertas{box-shadow:none;width:210mm;max-width:none;height:296.5mm;min-height:0;overflow:hidden;margin:0;padding:24mm 14mm 12mm 14mm;gap:10px;font-size:var(--hrf,12px);break-after:page}
 #areaCetak .rapor-kertas:last-child{break-after:auto}
 #areaCetak .rapor-kertas>*{flex-shrink:0}
 #areaCetak .rapor-kertas>.utama{flex-grow:1}
@@ -1509,7 +1511,7 @@ function htmlTahfizh(r, p) {
   };
   var kiri = daftar.slice(0, separuh), kanan = daftar.slice(separuh);
   while (dua && kanan.length < separuh) kanan.push(null);
-  return '<div class="rapor-kertas pdf">' +
+  return '<div class="rapor-kertas pdf">' + raporWatermark() +
     '<div class="rapor-judul">LAPORAN TAHFIZH DAN KESANTRIAN</div>' +
     identitasPdf(r, p) +
     '<div class="seksi">A. RINGKASAN CAPAIAN TAHFIZH</div>' +
@@ -1773,7 +1775,7 @@ function htmlKesantrian(r, p) {
   var ttd = function (jabatan, nama) {
     return '<div><div>' + jabatan + '</div><div class="ruang"></div><div' + (nama ? ' class="nama"' : '') + '>' + (nama ? esc(nama) : '( ........................................ )') + '</div></div>';
   };
-  return '<div class="rapor-kertas pdf">' +
+  return '<div class="rapor-kertas pdf">' + raporWatermark() +
     '<div class="pdf-kepala"><span>LAPORAN TAHFIZH DAN KESANTRIAN • SALAMATUL INSAN</span><span>' + esc(r.santri.nama) + ' | Kelas ' + esc(r.santri.kelas) + ' SMA | ' + esc(p.semester) + ' ' + esc(p.tahun_pelajaran) + '</span></div>' +
     '<div class="rapor-juz utama">' + tabelAspek('C', 'C. KEGIATAN PEMBIASAAN IBADAH', 'Jenis Kegiatan Ibadah') + tabelAspek('D', 'D. KEGIATAN KEMANDIRIAN', 'Aspek Kemandirian') + '</div>' +
     '<div class="seksi">E. PROGRAM KESANTRIAN</div>' +
@@ -1879,6 +1881,9 @@ function rapikanNama(v) {
   if (v !== v.toUpperCase()) return v;
   return v.toLowerCase().replace(/(^|[\s\-'(])([a-z])/g, function (_, pre, ch) { return pre + ch.toUpperCase(); });
 }
+function raporWatermark() {
+  return '<img class="rapor-wm" src="' + LOGO_PONDOK + '" alt="" aria-hidden="true">';
+}
 function htmlBiodata(r, p) {
   var b = r.biodata || {}, n = 0, titik = '<span style="font-weight:400;color:#7A847E">.......................................................</span>';
   var isi = function (v) { v = String(v == null ? '' : v).trim(); return v ? esc(v) : titik; };
@@ -1886,8 +1891,8 @@ function htmlBiodata(r, p) {
   var induk = function (label) { n++; return '<tr><td class="no">' + n + '.</td><td class="lbl" colspan="3">' + label + '</td></tr>'; };
   var sub = function (label, v) { return '<tr class="sub"><td></td><td class="lbl">' + label + '</td><td class="tt">:</td><td class="isi">' + isi(v) + '</td></tr>'; };
   var diterima = b.diterima_kelas ? labelKelas(String(b.diterima_kelas)) : '';
-  return '<div class="rapor-kertas">' +
-    '<div class="rapor-judul" style="margin-bottom:4mm">KETERANGAN TENTANG DIRI SANTRI</div>' +
+  return '<div class="rapor-kertas">' + raporWatermark() +
+    '<div class="rapor-judul" style="margin-bottom:4mm">DATA DIRI SANTRI</div>' +
     '<table class="bio"><tbody>' +
     baris('Nama Santri', r.santri.nama) +
     baris('Nomor Induk Santri (NIS)', r.santri.nis) +
@@ -1927,7 +1932,7 @@ function htmlRapor(r, p) {
   }).join('');
   var rata = rataRapor(r);
   baris += '<tr><td class="grup" colspan="2">Rata-rata Nilai</td><td class="grup tengah">' + (rata === null ? '' : koma(rata)) + '</td><td class="grup tengah">' + (rata === null ? '' : predikat(Math.round(rata), p.kkm).huruf) + '</td><td class="grup"></td></tr>';
-  return '<div class="rapor-kertas">' +
+  return '<div class="rapor-kertas">' + raporWatermark() +
     '<div class="rapor-judul">LAPORAN HASIL BELAJAR SANTRI</div>' +
     '<div class="rapor-id"><div><span>Nama Santri</span><span>: ' + esc(r.santri.nama) + '</span></div><div><span>Kelas</span><span>: ' + esc(labelKelas(r.santri.kelas)) + '</span></div>' +
     '<div><span>NIS / NISN</span><span style="white-space:nowrap">: ' + esc(r.santri.nis || '—') + (r.santri.nisn ? ' / ' + esc(r.santri.nisn) : '') + '</span></div><div><span>Semester</span><span>: ' + esc(p.semester) + '</span></div>' +
