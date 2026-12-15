@@ -198,9 +198,10 @@ table.nilai tr.pilih td{background:var(--hijau-soft)!important}
 /* rapor */
 .rapor-kertas{width:210mm;max-width:100%;min-height:297mm;margin:0 auto;background:#fff;padding:24px 26px;color:#16231E;font-size:12px;box-shadow:0 2px 12px rgba(0,0,0,.08);display:flex;flex-direction:column;gap:10px}
 .rapor-judul{text-align:center;font-size:14px;font-weight:700;letter-spacing:1px}
-.rapor-id{display:grid;grid-template-columns:1fr 1fr;gap:4px 28px}
+.rapor-id{display:grid;grid-template-columns:1.38fr 1fr;gap:4px 16px}
 .rapor-id div{display:flex}
-.rapor-id span:first-child{width:112px;color:#4A544F;flex-shrink:0}
+.rapor-id span:first-child{width:88px;color:#4A544F;flex-shrink:0}
+.rapor-id div:nth-child(even) span:first-child{width:108px}
 .rapor-id span:last-child{font-weight:600}
 table.bio{width:100%;border-collapse:collapse;font-size:1.05em}
 table.bio td{padding:.42em .3em;vertical-align:top;line-height:1.35}
@@ -1929,7 +1930,7 @@ function htmlRapor(r, p) {
   return '<div class="rapor-kertas">' +
     '<div class="rapor-judul">LAPORAN HASIL BELAJAR SANTRI</div>' +
     '<div class="rapor-id"><div><span>Nama Santri</span><span>: ' + esc(r.santri.nama) + '</span></div><div><span>Kelas</span><span>: ' + esc(labelKelas(r.santri.kelas)) + '</span></div>' +
-    '<div><span>NIS / NISN</span><span>: ' + esc(r.santri.nis || '—') + (r.santri.nisn ? ' / ' + esc(r.santri.nisn) : '') + '</span></div><div><span>Semester</span><span>: ' + esc(p.semester) + '</span></div>' +
+    '<div><span>NIS / NISN</span><span style="white-space:nowrap">: ' + esc(r.santri.nis || '—') + (r.santri.nisn ? ' / ' + esc(r.santri.nisn) : '') + '</span></div><div><span>Semester</span><span>: ' + esc(p.semester) + '</span></div>' +
     '<div><span>Wali Kelas</span><span>: ' + esc(p.wali_kelas || '—') + '</span></div><div><span>Tahun Pelajaran</span><span>: ' + esc(p.tahun_pelajaran) + '</span></div></div>' +
     '<table class="rp utama"><thead><tr><th style="width:28px" class="tengah">No</th><th style="width:118px">Mata Pelajaran</th><th style="width:40px" class="tengah">Nilai</th><th style="width:54px" class="tengah">Predikat</th><th>Capaian Kompetensi</th></tr></thead><tbody>' + baris + '</tbody></table>' +
     '<div class="rapor-bawah"><table class="rp" style="flex:1;min-width:0"><thead><tr><th>Catatan Wali Kelas</th></tr></thead><tbody><tr><td style="height:100%">' + esc(r.catatan || catatanOtomatis(r, p)) + '</td></tr></tbody></table>' +
