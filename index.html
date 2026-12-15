@@ -1836,7 +1836,7 @@ function htmlKesantrian(r, p) {
         barisLanggar.join('') + '<tr><td class="total" colspan="2">Total Poin Pelanggaran</td><td class="total tengah" style="white-space:nowrap">' + totalPoin(langgar) + ' Poin</td></tr>') + '</div>' +
     '<div class="pdf-label">H. CATATAN &amp; REKOMENDASI KESANTRIAN</div>' +
     '<div class="pdf-catatan sambung">' + esc((x && x.catatan) || catatanKesantrian(r, aspek, p)) + '</div>' +
-    '<div><div style="text-align:right">' + esc(p.kota_ttd || '') + ', ' + esc(p.tanggal_rapor || '..........................') + '</div>' +
+    '<div><div style="text-align:right">' + esc(p.kota_ttd || 'Ciampea') + ', ' + esc(p.tanggal_rapor || '20 Desember 2026') + '</div>' +
     '<div class="ttd">' + ttd('Orang Tua / Wali Santri,') + ttd('Musyrif,', x && x.musyrif) + ttd('Kepala Tahfizh dan Kesantrian,', p.kepala_tahfizh || 'Makhfudh Agung Sidiq, S.Pd.') + '</div></div>' +
     '</div>';
 }
@@ -1961,7 +1961,7 @@ function htmlBiodata(r, p) {
       : '') +
     '</tbody></table>' +
     '<div class="bio-kaki"><div class="bio-foto">Pas foto<br>3 × 4</div>' +
-    '<div class="bio-ttd"><div>' + esc(p.kota_ttd || '') + ', ' + esc(p.tanggal_rapor || '..........................') + '</div><div>Kepala Sekolah</div>' +
+    '<div class="bio-ttd"><div>' + esc(p.kota_ttd || 'Ciampea') + ', ' + esc(p.tanggal_rapor || '20 Desember 2026') + '</div><div>Kepala Sekolah</div>' +
     '<div style="height:22mm"></div><div style="font-weight:600">' + esc(p.pimpinan || '(.................................)') + '</div></div></div></div>';
 }
 
@@ -1989,7 +1989,7 @@ function htmlRapor(r, p) {
     '<table class="rp" style="width:210px;flex-shrink:0"><thead><tr><th colspan="2">Ketidakhadiran</th></tr></thead><tbody><tr><td>Sakit</td><td class="tengah">' + Math.min(r.hadir.S, 10) + ' hari</td></tr><tr><td>Izin</td><td class="tengah">' + Math.min(r.hadir.I, 5) + ' hari</td></tr><tr><td>Tanpa keterangan</td><td class="tengah">' + Math.min(r.hadir.A, 2) + ' hari</td></tr></tbody></table></div>' +
     '<div class="ttd"><div><div>&nbsp;</div><div>Orang Tua/Wali</div><div class="ruang"></div><div class="nama" style="font-weight:400">(.................................)</div></div>' +
     '<div><div>&nbsp;</div><div>Wali Kelas</div><div class="ruang"></div><div class="nama">' + esc(p.wali_kelas || '(.................................)') + '</div></div>' +
-    '<div><div>' + esc(p.kota_ttd || '') + ', ' + esc(p.tanggal_rapor || '..........................') + '</div><div>Kepala Sekolah</div><div class="ruang"></div><div class="nama">' + esc(p.pimpinan || '') + '</div></div></div></div>';
+    '<div><div>' + esc(p.kota_ttd || 'Ciampea') + ', ' + esc(p.tanggal_rapor || '20 Desember 2026') + '</div><div>Kepala Sekolah</div><div class="ruang"></div><div class="nama">' + esc(p.pimpinan || '') + '</div></div></div></div>';
 }
 
 function cetak(daftar, p) {
