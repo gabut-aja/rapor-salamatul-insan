@@ -1388,7 +1388,7 @@ function halTahfizh(k) {
           isian('tasmi_cakupan', 'Ujian tasmi’ (cakupan)', 'Juz 26-30 dan Juz 1-8') + angka('nilai_tasmi', 'Nilai tasmi’') +
           isian('sambung_cakupan', 'Munaqasyah sambung ayat (cakupan)', 'Juz 26-30 dan Juz 1-8') + angka('nilai_sambung', 'Nilai sambung ayat') +
           pred('nilai_bacaan', 'Kualitas bacaan Al-Qur’an (predikat)') +
-          angka('nilai_akhir', 'Nilai akhir gabungan') +
+          angka('nilai_akhir', 'Nilai akhir tahfizh') +
           '</div><div class="deskripsi-otomatis" id="thRingkasTotal" style="padding:10px 12px;font-weight:600">—</div>' +
           '<div class="kecil muted">Acuan predikat (sama dengan akademik, KKM ' + kkmAktif + '): ' + rentangInfo + '</div></div>' +
         kartu + '<h2>B. Hasil ujian per juz</h2><div style="overflow-x:auto"><table class="tb"><thead><tr><th>No</th><th>Juz / Kategori</th><th>Sambung Ayat</th><th>Tasmi’</th><th></th></tr></thead><tbody id="thUjian"></tbody></table></div>' +
@@ -1400,9 +1400,9 @@ function halTahfizh(k) {
         var ht = hitungTotalTahfizh(e, kkmAktif);
         $('thRingkasTotal').textContent = ht
           ? (ht.sumber === 'gabungan'
-            ? 'Nilai Akhir Gabungan: ' + ht.rata + ' (' + ht.predikat + ')'
+            ? 'Nilai Akhir Tahfizh: ' + ht.rata + ' (' + ht.predikat + ')'
             : 'Total Ujian: ' + ht.total + (ht.jumlah > 1 ? ' · Rata-rata: ' + ht.rata : '') + ' (' + ht.predikat + ')')
-          : 'Isi nilai tasmi’, sambung ayat, atau nilai akhir gabungan';
+          : 'Isi nilai tasmi’, sambung ayat, atau nilai akhir tahfizh';
       };
       var cek = function () {
         var n = KOLOM_RINGKAS.filter(function (key) { return e[key] !== asal[key]; }).length + (JSON.stringify(e.ujian) !== JSON.stringify(asal.ujian) ? 1 : 0);
@@ -1508,7 +1508,7 @@ function htmlTahfizh(r, p) {
   };
   var prBacaan = predikatKataAkademik(t.nilai_bacaan, kkm);
   var ht = hitungTotalTahfizh(t, kkm);
-  var labelTotal = ht && ht.sumber === 'gabungan' ? 'Nilai Akhir Gabungan Tahfizh' : 'Nilai Total &amp; Rata-rata Ujian Tahfizh';
+  var labelTotal = ht && ht.sumber === 'gabungan' ? 'Nilai Akhir Tahfizh' : 'Nilai Total &amp; Rata-rata Ujian Tahfizh';
   var isiTotal = !ht ? '—'
     : ht.sumber === 'gabungan' ? String(ht.rata)
     : ('Total: ' + ht.total + (ht.jumlah > 1 ? ' &nbsp;|&nbsp; Rata-rata: ' + ht.rata : ''));
@@ -1749,10 +1749,10 @@ function catatanKesantrian(r, aspek, p) {
 // Samakan dengan ASPEK_AWAL di Code.gs (id = huruf bagian + nomor urut).
 var ASPEK_BAWAAN = (function () {
   var daftar = {
-    C: ['Shalat Berjamaah Lima Waktu di Masjid', 'Melaksanakan Dzikir Pagi dan Sore', 'Melaksanakan Dzikir Setelah Shalat',
-        'Melaksanakan Shalat Malam', 'Melaksanakan Shalat Dhuha', 'Melaksanakan Shalat Sunnah Rawatib', 'Melaksanakan Puasa Sunnah'],
-    D: ['Melaksanakan Piket Asrama', 'Disiplin ke Masjid', 'Disiplin di Asrama', 'Disiplin KBM Tahfizh',
-        'Aktif Mengikuti Kegiatan', 'Menjaga Kebersihan Diri & Lingkungan', "Inisiatif Muraja'ah Mandiri"],
+    C: ['Shalat 5 Waktu di Masjid', 'Dzikir Pagi dan Sore', 'Dzikir Setelah Shalat',
+        'Shalat Malam', 'Shalat Dhuha', 'Shalat Sunnah Rawatib', 'Puasa Sunnah'],
+    D: ['Piket Asrama', 'Disiplin ke Masjid', 'Disiplin di Asrama', 'Disiplin KBM Tahfizh',
+        'Aktif Mengikuti Kegiatan', 'Kebersihan Diri & Lingkungan', "Inisiatif Muraja'ah Mandiri"],
     E: ['Program Hafalan Mufrodat Bahasa Arab', 'Program Hafalan Matan Ilmiah dan Hadits Pilihan', 'Program Latihan Pidato dan Dakwah (Muhadhoroh)'],
     F: ['Akhlak', 'Tanggung Jawab', 'Kerja Sama', 'Kerajinan', 'Kebersihan dan Kerapian', 'Kepemimpinan']
   };
@@ -1762,6 +1762,15 @@ var ASPEK_BAWAAN = (function () {
 })();
 
 var GANTI_NAMA_KS = {
+  'Shalat Berjamaah Lima Waktu di Masjid': 'Shalat 5 Waktu di Masjid',
+  'Melaksanakan Dzikir Pagi dan Sore': 'Dzikir Pagi dan Sore',
+  'Melaksanakan Dzikir Setelah Shalat': 'Dzikir Setelah Shalat',
+  'Melaksanakan Shalat Malam': 'Shalat Malam',
+  'Melaksanakan Shalat Dhuha': 'Shalat Dhuha',
+  'Melaksanakan Shalat Sunnah Rawatib': 'Shalat Sunnah Rawatib',
+  'Melaksanakan Puasa Sunnah': 'Puasa Sunnah',
+  'Melaksanakan Piket Asrama': 'Piket Asrama',
+  'Menjaga Kebersihan Diri & Lingkungan': 'Kebersihan Diri & Lingkungan',
   'Menghafal Mufrodat': 'Program Hafalan Mufrodat Bahasa Arab',
   'Menghafal Matan dan Hadits': 'Program Hafalan Matan Ilmiah dan Hadits Pilihan',
   'Muhadhoroh': 'Program Latihan Pidato dan Dakwah (Muhadhoroh)',
