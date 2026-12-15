@@ -1315,16 +1315,21 @@ function hitungTotalTahfizh(t, kkm) {
   var angka = [t.nilai_tasmi, t.nilai_sambung]
     .filter(function (v) { return v !== '' && v !== undefined && v !== null && !isNaN(Number(v)); })
     .map(Number);
+  var total = angka.length ? angka.reduce(function (a, b) { return a + b; }, 0) : null;
+  if (t.nilai_akhir !== '' && t.nilai_akhir !== undefined && t.nilai_akhir !== null && !isNaN(Number(t.nilai_akhir))) {
+    var na = Math.round(Number(t.nilai_akhir));
+    var prG = predikat(na, kkm);
+    return { sumber: 'gabungan', total: total, rata: na, jumlah: angka.length, huruf: prG.huruf, predikat: HURUF_KE_PREDIKAT[prG.huruf] };
+  }
   if (!angka.length) return null;
-  var total = angka.reduce(function (a, b) { return a + b; }, 0);
   var rata = Math.round(total / angka.length);
   var pr = predikat(rata, kkm);
-  return { total: total, rata: rata, jumlah: angka.length, huruf: pr.huruf, predikat: HURUF_KE_PREDIKAT[pr.huruf] };
+  return { sumber: 'ujian', total: total, rata: rata, jumlah: angka.length, huruf: pr.huruf, predikat: HURUF_KE_PREDIKAT[pr.huruf] };
 }
 // Urutan hafalan di pondok: juz 30 s.d. 26, lalu juz 1 dst.
 var URUTAN_JUZ = [30, 29, 28, 27, 26].concat(Array.apply(null, Array(25)).map(function (_, i) { return i + 1; }));
 var KOLOM_RINGKAS = ['ziyadah_semester', 'predikat_ziyadah', 'total_hafalan', 'predikat_total', 'terakhir_posisi', 'terakhir_ayat',
-  'tasmi_cakupan', 'nilai_tasmi', 'sambung_cakupan', 'nilai_sambung', 'nilai_bacaan', 'catatan'];
+  'tasmi_cakupan', 'nilai_tasmi', 'sambung_cakupan', 'nilai_sambung', 'nilai_bacaan', 'nilai_akhir', 'catatan'];
 var T = { pilih: null };
 
 function salinTahfizh(x) {
@@ -1382,9 +1387,10 @@ function halTahfizh(k) {
           isian('terakhir_posisi', 'Ziyadah terakhir', 'Juz 8, Halaman 20') + isian('terakhir_ayat', 'Surat dan ayat terakhir', 'QS. Al-A’raf Ayat 87') +
           isian('tasmi_cakupan', 'Ujian tasmi’ (cakupan)', 'Juz 26-30 dan Juz 1-8') + angka('nilai_tasmi', 'Nilai tasmi’') +
           isian('sambung_cakupan', 'Munaqasyah sambung ayat (cakupan)', 'Juz 26-30 dan Juz 1-8') + angka('nilai_sambung', 'Nilai sambung ayat') +
-          pred('nilai_bacaan', 'Kualitas bacaan (predikat)') +
-          '<div class="field"><label>Nilai total &amp; rata-rata ujian</label><div class="deskripsi-otomatis" id="thRingkasTotal" style="padding:10px 12px;font-weight:600">—</div></div>' +
-          '</div><div class="kecil muted">Acuan predikat (sama dengan akademik, KKM ' + kkmAktif + '): ' + rentangInfo + '</div></div>' +
+          pred('nilai_bacaan', 'Kualitas bacaan Al-Qur’an (predikat)') +
+          angka('nilai_akhir', 'Nilai akhir gabungan') +
+          '</div><div class="deskripsi-otomatis" id="thRingkasTotal" style="padding:10px 12px;font-weight:600">—</div>' +
+          '<div class="kecil muted">Acuan predikat (sama dengan akademik, KKM ' + kkmAktif + '): ' + rentangInfo + '</div></div>' +
         kartu + '<h2>B. Hasil ujian per juz</h2><div style="overflow-x:auto"><table class="tb"><thead><tr><th>No</th><th>Juz / Kategori</th><th>Sambung Ayat</th><th>Tasmi’</th><th></th></tr></thead><tbody id="thUjian"></tbody></table></div>' +
           (d.dikunci ? '' : '<div><button class="btn garis kecil" id="thTambah">+ Tambah baris</button> <span class="muted kecil">Nama juz terisi otomatis dan bisa diganti, misalnya "Juz 26–30 (5 Juz)".</span></div>') + '</div>' +
         kartu + '<h2>Catatan perkembangan tahfizh</h2><textarea id="thCatatan" data-th="catatan" class="inp" rows="4" placeholder="Kosongkan untuk memakai catatan otomatis"' + dis + '>' + esc(e.catatan) + '</textarea>' +
@@ -1393,8 +1399,10 @@ function halTahfizh(k) {
       var muatRingkasTotal = function () {
         var ht = hitungTotalTahfizh(e, kkmAktif);
         $('thRingkasTotal').textContent = ht
-          ? 'Total: ' + ht.total + (ht.jumlah > 1 ? ' · Rata-rata: ' + ht.rata : '') + ' (' + ht.predikat + ')'
-          : 'Isi nilai tasmi’ atau sambung ayat';
+          ? (ht.sumber === 'gabungan'
+            ? 'Nilai Akhir Gabungan: ' + ht.rata + ' (' + ht.predikat + ')'
+            : 'Total Ujian: ' + ht.total + (ht.jumlah > 1 ? ' · Rata-rata: ' + ht.rata : '') + ' (' + ht.predikat + ')')
+          : 'Isi nilai tasmi’, sambung ayat, atau nilai akhir gabungan';
       };
       var cek = function () {
         var n = KOLOM_RINGKAS.filter(function (key) { return e[key] !== asal[key]; }).length + (JSON.stringify(e.ujian) !== JSON.stringify(asal.ujian) ? 1 : 0);
@@ -1465,16 +1473,21 @@ function catatanTahfizh(r, p) {
   if (!t) return '';
   var kkm = Number((p && p.kkm) || (S.pengaturan && S.pengaturan.kkm) || 75);
   var bobot = bobotPredikatAkademik(kkm);
-  var angka = [t.nilai_tasmi, t.nilai_sambung]
-    .filter(function (v) { return v !== '' && v !== undefined && v !== null && !isNaN(Number(v)); })
-    .map(Number);
-  var prBacaan = predikatKataAkademik(t.nilai_bacaan, kkm);
-  if (bobot[prBacaan]) angka.push(bobot[prBacaan]);
-  if (!angka.length) {
-    (t.ujian || []).forEach(function (u) { [u.sambung, u.tasmi].forEach(function (x) { if (bobot[x]) angka.push(bobot[x]); }); });
+  var rata = null;
+  if (t.nilai_akhir !== '' && t.nilai_akhir !== undefined && t.nilai_akhir !== null && !isNaN(Number(t.nilai_akhir))) {
+    rata = Number(t.nilai_akhir);
+  } else {
+    var angka = [t.nilai_tasmi, t.nilai_sambung]
+      .filter(function (v) { return v !== '' && v !== undefined && v !== null && !isNaN(Number(v)); })
+      .map(Number);
+    var prBacaan = predikatKataAkademik(t.nilai_bacaan, kkm);
+    if (bobot[prBacaan]) angka.push(bobot[prBacaan]);
+    if (!angka.length) {
+      (t.ujian || []).forEach(function (u) { [u.sambung, u.tasmi].forEach(function (x) { if (bobot[x]) angka.push(bobot[x]); }); });
+    }
+    if (!angka.length) return '';
+    rata = angka.reduce(function (a, b) { return a + b; }, 0) / angka.length;
   }
-  if (!angka.length) return '';
-  var rata = angka.reduce(function (a, b) { return a + b; }, 0) / angka.length;
   var huruf = predikat(Math.round(rata), kkm).huruf;
   var nama = 'Ananda ' + r.santri.nama;
   var teks = huruf === 'A' ? 'Alhamdulillah, capaian hafalan dan kualitas bacaan ' + nama + ' pada semester ini sangat baik. Selama liburan diharapkan tetap menjaga muraja’ah harian agar hafalan semakin mutqin dan siap melanjutkan ziyadah.'
@@ -1495,8 +1508,12 @@ function htmlTahfizh(r, p) {
   };
   var prBacaan = predikatKataAkademik(t.nilai_bacaan, kkm);
   var ht = hitungTotalTahfizh(t, kkm);
-  var barisTotal = '<tr><td class="total" colspan="2">Nilai Total &amp; Rata-rata Ujian Tahfizh</td>' +
-    '<td class="total tengah">' + (ht ? ('Total: ' + ht.total + (ht.jumlah > 1 ? ' &nbsp;|&nbsp; Rata-rata: ' + ht.rata : '')) : '—') + '</td>' +
+  var labelTotal = ht && ht.sumber === 'gabungan' ? 'Nilai Akhir Gabungan Tahfizh' : 'Nilai Total &amp; Rata-rata Ujian Tahfizh';
+  var isiTotal = !ht ? '—'
+    : ht.sumber === 'gabungan' ? String(ht.rata)
+    : ('Total: ' + ht.total + (ht.jumlah > 1 ? ' &nbsp;|&nbsp; Rata-rata: ' + ht.rata : ''));
+  var barisTotal = '<tr><td class="total" colspan="2">' + labelTotal + '</td>' +
+    '<td class="total tengah">' + isiTotal + '</td>' +
     '<td class="total tengah">' + (ht ? esc(ht.predikat) : '—') + '</td></tr>';
   var kosong = { juz: '', sambung: '', tasmi: '' };
   var daftar = ujian.length ? ujian.slice() : [kosong, kosong, kosong, kosong, kosong];
@@ -1521,7 +1538,7 @@ function htmlTahfizh(r, p) {
       '<tr><td class="tengah">3</td><td>Ziyadah Terakhir</td><td class="tengah">' + v(t.terakhir_posisi) + '</td><td class="tengah">' + v(t.terakhir_ayat) + '</td></tr>' +
       baris(4, 'Ujian Tasmi’', t.tasmi_cakupan, t.nilai_tasmi, true) +
       baris(5, 'Munaqasyah Sambung Ayat', t.sambung_cakupan, t.nilai_sambung, true) +
-      baris(6, 'Kualitas Bacaan', 'Tajwid, Makhraj & Kelancaran', prBacaan) +
+      baris(6, 'Kualitas Bacaan Al-Qur’an', 'Tajwid, Makhraj & Kelancaran', prBacaan) +
       barisTotal + '</tbody></table>' +
     '<div class="seksi">B. HASIL UJIAN TAHFIZH (MUNAQASYAH SAMBUNG AYAT &amp; TASMI’)</div>' +
     '<div class="rapor-juz sambung">' + tabelJuz(kiri, 1) + (dua ? tabelJuz(kanan, separuh + 1) : '') + '</div>' +
