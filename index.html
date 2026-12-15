@@ -221,10 +221,9 @@ table.rp th{border-bottom:2px solid #C8962E}
 .rapor-sub{text-align:center;font-size:.95em;font-weight:700;color:#9A6B14;margin-top:2px}
 .seksi{background:#EAE6DB;font-weight:700;padding:.45em .8em;border:1px solid #9FA89F;border-bottom:0}
 .rapor-kertas>.sambung{margin-top:-10px}
-.rapor-juz{display:flex;gap:10px;align-items:stretch}
+.rapor-juz{display:flex;gap:8px;align-items:stretch}
 .paruh{flex:1;min-width:0;display:flex;flex-direction:column}
 .paruh>table.rp{flex:1}
-.ket-predikat{text-align:center;font-size:.9em;padding:.4em;background:#F2F6F3;border:1px solid #CFE3DA}
 .rapor-bawah{display:flex;gap:10px;align-items:stretch}
 .ttd{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;text-align:center;margin-top:6px;break-inside:avoid}
 .ttd .ruang{height:22mm}
@@ -232,7 +231,10 @@ table.rp th{border-bottom:2px solid #C8962E}
 /* lembar tahfizh & kesantrian: tata letak mengikuti PDF dari pondok, warna sama dengan lembar akademik */
 .pdf .pdf-judul{text-align:center;font-size:14px;font-weight:700;letter-spacing:1px}
 .pdf .pdf-kepala{display:flex;justify-content:space-between;gap:10px;border-bottom:2px solid #C8962E;padding:0 0 .45em;font-weight:700;font-size:.88em;color:var(--gelap)}
-.pdf .rapor-juz td{height:2.5em}
+.pdf .rapor-juz td{height:auto;padding:4px 6px}
+.pdf table.rp.kes-tb{font-size:10.5px}
+.pdf table.rp.kes-tb th,.pdf table.rp.kes-tb td{padding:4.5px 5.5px;line-height:1.3}
+.pdf table.rp.kes-tb td.aspek-ks{white-space:nowrap}
 .pdf table.rp th{text-align:left}
 .pdf table.rp th.tengah{text-align:center}
 .pdf table.rp tr.gabung td,.pdf table.rp td.total{background:#EAE6DB;font-weight:700}
@@ -248,7 +250,9 @@ table.rp th{border-bottom:2px solid #C8962E}
 #areaCetak .rapor-kertas>*{flex-shrink:0}
 #areaCetak .rapor-kertas>.utama{flex-grow:1}
 #areaCetak table.rp{font-size:var(--hrf,12px)}
-#areaCetak table.rp th,#areaCetak table.rp td{padding:.3em .6em;line-height:1.3}
+#areaCetak table.rp th,#areaCetak table.rp td{padding:.3em .55em;line-height:1.3}
+#areaCetak table.rp.kes-tb{font-size:calc(var(--hrf,12px) * .88)}
+#areaCetak table.rp.kes-tb th,#areaCetak table.rp.kes-tb td{padding:.32em .42em;line-height:1.28}
 #areaCetak.ukur{display:block;position:absolute;left:-10000px;top:0}
 
 /* ---------- responsif ---------- */
@@ -1282,6 +1286,38 @@ function tabEkskul(el, m) {
    TAHFIZH (diisi pengisi tahfizh & kepala sekolah)
    ====================================================================== */
 var PREDIKAT_SANTRI = ['Sangat Baik', 'Baik', 'Cukup', 'Perlu Bimbingan'];
+var HURUF_KE_PREDIKAT = { A: 'Sangat Baik', B: 'Baik', C: 'Cukup', D: 'Perlu Bimbingan' };
+function predikatKataAkademik(v, kkm) {
+  var s = String(v === undefined || v === null ? '' : v).trim();
+  if (!s) return '';
+  if (PREDIKAT_SANTRI.indexOf(s) >= 0) return s;
+  if (HURUF_KE_PREDIKAT[s.toUpperCase()]) return HURUF_KE_PREDIKAT[s.toUpperCase()];
+  var n = Number(s);
+  if (!isNaN(n) && n >= 0 && n <= 100) return HURUF_KE_PREDIKAT[predikat(n, Number(kkm || 75)).huruf];
+  return s;
+}
+function bobotPredikatAkademik(kkm) {
+  kkm = Number(kkm || 75);
+  var r = (101 - kkm) / 3, b = kkm + Math.round(r), a = kkm + Math.round(2 * r);
+  return {
+    'Sangat Baik': Math.round((a + 100) / 2),
+    'Baik': Math.round((b + a - 1) / 2),
+    'Cukup': Math.round((kkm + b - 1) / 2),
+    'Perlu Bimbingan': Math.max(0, kkm - 15)
+  };
+}
+function hitungTotalTahfizh(t, kkm) {
+  t = t || {};
+  kkm = Number(kkm || 75);
+  var angka = [t.nilai_tasmi, t.nilai_sambung]
+    .filter(function (v) { return v !== '' && v !== undefined && v !== null && !isNaN(Number(v)); })
+    .map(Number);
+  if (!angka.length) return null;
+  var total = angka.reduce(function (a, b) { return a + b; }, 0);
+  var rata = Math.round(total / angka.length);
+  var pr = predikat(rata, kkm);
+  return { total: total, rata: rata, jumlah: angka.length, huruf: pr.huruf, predikat: HURUF_KE_PREDIKAT[pr.huruf] };
+}
 // Urutan hafalan di pondok: juz 30 s.d. 26, lalu juz 1 dst.
 var URUTAN_JUZ = [30, 29, 28, 27, 26].concat(Array.apply(null, Array(25)).map(function (_, i) { return i + 1; }));
 var KOLOM_RINGKAS = ['ziyadah_semester', 'predikat_ziyadah', 'total_hafalan', 'predikat_total', 'terakhir_posisi', 'terakhir_ayat',
@@ -1292,6 +1328,7 @@ function salinTahfizh(x) {
   x = x || {};
   var o = {};
   KOLOM_RINGKAS.forEach(function (k) { o[k] = x[k] === undefined || x[k] === null ? '' : String(x[k]); });
+  o.nilai_bacaan = predikatKataAkademik(o.nilai_bacaan, S.pengaturan && S.pengaturan.kkm);
   o.ujian = (x.ujian || []).map(function (u) { return { juz: u.juz || '', sambung: u.sambung || '', tasmi: u.tasmi || '' }; });
   return o;
 }
@@ -1324,6 +1361,11 @@ function halTahfizh(k) {
       var kartu = '<div class="kartu kartu-isi" style="display:flex;flex-direction:column;gap:14px">';
       var duaIsian = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px">';
 
+      var kkmAktif = Number((S.pengaturan && S.pengaturan.kkm) || 75);
+      var rentangInfo = rentangPredikat(kkmAktif).map(function (x) {
+        return '<b>' + x[0] + ' (' + HURUF_KE_PREDIKAT[x[0]] + ')</b>: ' + x[1];
+      }).join(' · ');
+
       k.innerHTML = kepala(semesterLabel(), 'Tahfizh',
         (d.dikunci ? '' : '<button class="btn garis" id="thTarik">Tarik dari App Tahfidz</button>') +
         '<button class="btn polos" id="thSebelum"' + (idx <= 0 ? ' disabled' : '') + ' aria-label="Santri sebelumnya">‹</button>' +
@@ -1337,15 +1379,24 @@ function halTahfizh(k) {
           isian('terakhir_posisi', 'Ziyadah terakhir', 'Juz 8, Halaman 20') + isian('terakhir_ayat', 'Surat dan ayat terakhir', 'QS. Al-A’raf Ayat 87') +
           isian('tasmi_cakupan', 'Ujian tasmi’ (cakupan)', 'Juz 26-30 dan Juz 1-8') + angka('nilai_tasmi', 'Nilai tasmi’') +
           isian('sambung_cakupan', 'Munaqasyah sambung ayat (cakupan)', 'Juz 26-30 dan Juz 1-8') + angka('nilai_sambung', 'Nilai sambung ayat') +
-          angka('nilai_bacaan', 'Nilai kualitas bacaan') + '</div></div>' +
+          pred('nilai_bacaan', 'Kualitas bacaan (predikat)') +
+          '<div class="field"><label>Nilai total &amp; rata-rata ujian</label><div class="deskripsi-otomatis" id="thRingkasTotal" style="padding:10px 12px;font-weight:600">—</div></div>' +
+          '</div><div class="kecil muted">Acuan predikat (sama dengan akademik, KKM ' + kkmAktif + '): ' + rentangInfo + '</div></div>' +
         kartu + '<h2>B. Hasil ujian per juz</h2><div style="overflow-x:auto"><table class="tb"><thead><tr><th>No</th><th>Juz / Kategori</th><th>Sambung Ayat</th><th>Tasmi’</th><th></th></tr></thead><tbody id="thUjian"></tbody></table></div>' +
           (d.dikunci ? '' : '<div><button class="btn garis kecil" id="thTambah">+ Tambah baris</button> <span class="muted kecil">Nama juz terisi otomatis dan bisa diganti, misalnya "Juz 26–30 (5 Juz)".</span></div>') + '</div>' +
         kartu + '<h2>Catatan perkembangan tahfizh</h2><textarea id="thCatatan" data-th="catatan" class="inp" rows="4" placeholder="Kosongkan untuk memakai catatan otomatis"' + dis + '>' + esc(e.catatan) + '</textarea>' +
           '<div class="kecil muted" style="font-weight:700">CATATAN OTOMATIS</div><div class="deskripsi-otomatis" id="thOtomatis"></div></div>';
 
+      var muatRingkasTotal = function () {
+        var ht = hitungTotalTahfizh(e, kkmAktif);
+        $('thRingkasTotal').textContent = ht
+          ? 'Total: ' + ht.total + (ht.jumlah > 1 ? ' · Rata-rata: ' + ht.rata : '') + ' (' + ht.predikat + ')'
+          : 'Isi nilai tasmi’ atau sambung ayat';
+      };
       var cek = function () {
         var n = KOLOM_RINGKAS.filter(function (key) { return e[key] !== asal[key]; }).length + (JSON.stringify(e.ujian) !== JSON.stringify(asal.ujian) ? 1 : 0);
-        $('thOtomatis').textContent = catatanTahfizh({ santri: santri, tahfizh: e }) || 'Muncul setelah ada nilai atau predikat.';
+        muatRingkasTotal();
+        $('thOtomatis').textContent = catatanTahfizh({ santri: santri, tahfizh: e }, S.pengaturan) || 'Muncul setelah ada nilai atau predikat.';
         tampilBarSimpan(n, simpan, function () { S.kotor = false; hapusBarSimpan(); tampil(); });
       };
       var gambarUjian = function () {
@@ -1398,28 +1449,35 @@ function halTahfizh(k) {
       };
       if ($('thTambah')) $('thTambah').onclick = function () { e.ujian.push({ juz: juzBerikut(e.ujian), sambung: '', tasmi: '' }); gambarUjian(); cek(); };
       gambarUjian();
-      $('thOtomatis').textContent = catatanTahfizh({ santri: santri, tahfizh: e }) || 'Muncul setelah ada nilai atau predikat.';
+      muatRingkasTotal();
+      $('thOtomatis').textContent = catatanTahfizh({ santri: santri, tahfizh: e }, S.pengaturan) || 'Muncul setelah ada nilai atau predikat.';
     };
     tampil();
   }).catch(function (err) { k.innerHTML = '<div class="kartu kosong">' + esc(err.message) + '</div>'; });
 }
 
-// Catatan otomatis: dari rata-rata nilai bagian A; bila belum ada, dari predikat ujian juz.
-function catatanTahfizh(r) {
+// Catatan otomatis: acuan mengikuti KKM akademik (A=Sangat Baik, B=Baik, C=Cukup, D=Perlu Bimbingan).
+function catatanTahfizh(r, p) {
   var t = r.tahfizh;
   if (!t) return '';
-  var angka = [t.nilai_tasmi, t.nilai_sambung, t.nilai_bacaan].filter(function (v) { return v !== '' && v !== undefined && v !== null; }).map(Number);
+  var kkm = Number((p && p.kkm) || (S.pengaturan && S.pengaturan.kkm) || 75);
+  var bobot = bobotPredikatAkademik(kkm);
+  var angka = [t.nilai_tasmi, t.nilai_sambung]
+    .filter(function (v) { return v !== '' && v !== undefined && v !== null && !isNaN(Number(v)); })
+    .map(Number);
+  var prBacaan = predikatKataAkademik(t.nilai_bacaan, kkm);
+  if (bobot[prBacaan]) angka.push(bobot[prBacaan]);
   if (!angka.length) {
-    var bobot = { 'Sangat Baik': 95, 'Baik': 85, 'Cukup': 75, 'Perlu Bimbingan': 60 };
     (t.ujian || []).forEach(function (u) { [u.sambung, u.tasmi].forEach(function (x) { if (bobot[x]) angka.push(bobot[x]); }); });
   }
   if (!angka.length) return '';
   var rata = angka.reduce(function (a, b) { return a + b; }, 0) / angka.length;
+  var huruf = predikat(Math.round(rata), kkm).huruf;
   var nama = 'Ananda ' + r.santri.nama;
-  var teks = rata >= 90 ? 'Alhamdulillah, capaian hafalan dan kualitas bacaan ' + nama + ' pada semester ini sangat memuaskan. Selama liburan tetap jaga muraja’ah harian agar hafalan semakin mutqin dan siap melanjutkan ziyadah.'
-    : rata >= 80 ? 'Alhamdulillah, capaian hafalan ' + nama + ' pada semester ini baik. Perbanyak muraja’ah harian agar hafalan semakin lancar dan mutqin.'
-    : rata >= 70 ? 'Capaian hafalan ' + nama + ' pada semester ini cukup. Biasakan muraja’ah harian dan perbaiki bacaan agar hafalan semakin kuat.'
-    : nama + ' perlu bimbingan lebih dalam menjaga hafalan. Mohon dukungan Orang Tua/Wali agar muraja’ah rutin juga di rumah.';
+  var teks = huruf === 'A' ? 'Alhamdulillah, capaian hafalan dan kualitas bacaan ' + nama + ' pada semester ini sangat baik. Selama liburan diharapkan tetap menjaga muraja’ah harian agar hafalan semakin mutqin dan siap melanjutkan ziyadah.'
+    : huruf === 'B' ? 'Alhamdulillah, capaian hafalan ' + nama + ' pada semester ini baik. Perbanyak muraja’ah harian agar hafalan semakin lancar dan mutqin.'
+    : huruf === 'C' ? 'Capaian hafalan ' + nama + ' pada semester ini cukup. Biasakan muraja’ah harian dan tingkatkan kualitas bacaan agar hafalan semakin kuat.'
+    : nama + ' memerlukan bimbingan lebih dalam menjaga hafalan. Mohon dukungan Orang Tua/Wali agar muraja’ah dapat dilaksanakan secara rutin di rumah.';
   var lemah = (t.ujian || []).filter(function (u) { return u.juz && (u.sambung === 'Perlu Bimbingan' || u.tasmi === 'Perlu Bimbingan'); });
   var tambah = lemah.length ? ' Perlu penguatan pada ' + lemah.slice(0, 2).map(function (u) { return u.juz; }).join(' dan ') + '.' : '';
   return teks.length + tambah.length <= 400 ? teks + tambah : teks;
@@ -1427,11 +1485,16 @@ function catatanTahfizh(r) {
 
 // Lembar 3: capaian tahfizh.
 function htmlTahfizh(r, p) {
-  var t = r.tahfizh || {}, ujian = t.ujian || [];
+  var t = r.tahfizh || {}, ujian = t.ujian || [], kkm = Number((p && p.kkm) || 75);
   var v = function (x) { return esc(x === undefined || x === null ? '' : x); };
   var baris = function (no, aspek, capaian, nilai, tebal) {
-    return '<tr><td class="tengah">' + no + '</td><td>' + aspek + '</td><td class="tengah"' + (tebal ? ' style="font-weight:700"' : '') + '>' + v(capaian) + '</td><td class="tengah">' + v(nilai) + '</td></tr>';
+    return '<tr><td class="tengah">' + no + '</td><td>' + aspek + '</td><td class="tengah"' + (tebal ? ' style="font-weight:700"' : '') + '>' + v(capaian) + '</td><td class="tengah" style="font-weight:700">' + v(nilai) + '</td></tr>';
   };
+  var prBacaan = predikatKataAkademik(t.nilai_bacaan, kkm);
+  var ht = hitungTotalTahfizh(t, kkm);
+  var barisTotal = '<tr><td class="total" colspan="2">Nilai Total &amp; Rata-rata Ujian Tahfizh</td>' +
+    '<td class="total tengah">' + (ht ? ('Total: ' + ht.total + (ht.jumlah > 1 ? ' &nbsp;|&nbsp; Rata-rata: ' + ht.rata : '')) : '—') + '</td>' +
+    '<td class="total tengah">' + (ht ? esc(ht.predikat) : '—') + '</td></tr>';
   var kosong = { juz: '', sambung: '', tasmi: '' };
   var daftar = ujian.length ? ujian.slice() : [kosong, kosong, kosong, kosong, kosong];
   var dua = daftar.length > 8, separuh = dua ? Math.ceil(daftar.length / 2) : daftar.length;
@@ -1452,16 +1515,16 @@ function htmlTahfizh(r, p) {
     '<table class="rp sambung"><thead><tr><th style="width:28px" class="tengah">No</th><th style="width:210px">Aspek Penilaian Tahfizh</th><th class="tengah">Capaian</th><th class="tengah" style="width:150px">Predikat / Nilai</th></tr></thead><tbody>' +
       baris(1, 'Capaian Ziyadah Semester Ini', t.ziyadah_semester, t.predikat_ziyadah, true) +
       baris(2, 'Total Hafalan Keseluruhan', t.total_hafalan, t.predikat_total, true) +
-      baris(3, 'Ziyadah Terakhir', t.terakhir_posisi, t.terakhir_ayat) +
+      '<tr><td class="tengah">3</td><td>Ziyadah Terakhir</td><td class="tengah">' + v(t.terakhir_posisi) + '</td><td class="tengah">' + v(t.terakhir_ayat) + '</td></tr>' +
       baris(4, 'Ujian Tasmi’', t.tasmi_cakupan, t.nilai_tasmi, true) +
       baris(5, 'Munaqasyah Sambung Ayat', t.sambung_cakupan, t.nilai_sambung, true) +
-      baris(6, 'Kualitas Bacaan', '-', t.nilai_bacaan) + '</tbody></table>' +
+      baris(6, 'Kualitas Bacaan', 'Tajwid, Makhraj & Kelancaran', prBacaan) +
+      barisTotal + '</tbody></table>' +
     '<div class="seksi">B. HASIL UJIAN TAHFIZH (MUNAQASYAH SAMBUNG AYAT &amp; TASMI’)</div>' +
     '<div class="rapor-juz sambung">' + tabelJuz(kiri, 1) + (dua ? tabelJuz(kanan, separuh + 1) : '') + '</div>' +
-    '<div><div class="pdf-label">Catatan Perkembangan Tahfizh:</div><div class="pdf-catatan">' + esc(t.catatan || catatanTahfizh(r)) + '</div></div>' +
+    '<div><div class="pdf-label">Catatan Perkembangan Tahfizh:</div><div class="pdf-catatan">' + esc(t.catatan || catatanTahfizh(r, p)) + '</div></div>' +
     '</div>';
 }
-var KET_PREDIKAT = '<div class="ket-predikat">Keterangan Predikat: <b>Sangat Baik</b> (90–100) | <b>Baik</b> (80–89) | <b>Cukup</b> (70–79) | <b>Perlu Bimbingan</b> (&lt; 70)</div>';
 function identitasPdf(r, p) {
   var baris = function (label, isi) { return '<div><span>' + label + '</span><span>: ' + isi + '</span></div>'; };
   var semester = { Ganjil: 'I (Ganjil)', Genap: 'II (Genap)' }[p.semester] || p.semester;
@@ -1533,17 +1596,16 @@ function halKesantrian(k) {
     };
 
     var grid = function (isi) {
-      var aspek = d.aspek.filter(function (a) { return a.bagian === KS.tab; }), adaKet = KS.tab === 'E';
+      var aspek = d.aspek.filter(function (a) { return a.bagian === KS.tab; });
       if (!aspek.length) { isi.innerHTML = '<div class="kartu kosong">Belum ada aspek di bagian ini (lihat tab KesantrianAspek di Sheet).</div>'; return; }
       isi.innerHTML = '<div class="kartu" style="overflow:hidden"><div class="gulir"><table class="tb kes"><thead><tr><th>Santri</th>' +
         aspek.map(function (a) {
-          return '<th>' + esc(a.nama) + (d.dikunci ? '' : '<select class="sel" data-semua="' + esc(a.id) + '" aria-label="Isi yang masih kosong: ' + esc(a.nama) + '" style="display:block;margin-top:8px;height:34px;font-weight:400">' + opsi('', 'Isi kosong…') + '</select>') + '</th>';
+          return '<th>' + esc(rapikanNamaAspekKs(a)) + (d.dikunci ? '' : '<select class="sel" data-semua="' + esc(a.id) + '" aria-label="Isi yang masih kosong: ' + esc(rapikanNamaAspekKs(a)) + '" style="display:block;margin-top:8px;height:34px;font-weight:400">' + opsi('', 'Isi kosong…') + '</select>') + '</th>';
         }).join('') + '</tr></thead><tbody>' +
         d.santri.map(function (s, i) {
           return '<tr><td>' + (i + 1) + '. ' + esc(s.nama) + '</td>' + aspek.map(function (a) {
             var v = e[s.id].nilai[a.id], kunci = ' data-sid="' + s.id + '" data-aid="' + esc(a.id) + '"';
-            return '<td><select class="sel"' + kunci + ' data-f="predikat" aria-label="' + esc(a.nama + ' · ' + s.nama) + '"' + dis + '>' + opsi(v.predikat) + '</select>' +
-              (adaKet ? '<input class="inp"' + kunci + ' data-f="keterangan" maxlength="120" placeholder="Keterangan" aria-label="' + esc('Keterangan ' + a.nama + ' · ' + s.nama) + '" value="' + esc(v.keterangan) + '"' + dis + '>' : '') + '</td>';
+            return '<td><select class="sel"' + kunci + ' data-f="predikat" aria-label="' + esc(rapikanNamaAspekKs(a) + ' · ' + s.nama) + '"' + dis + '>' + opsi(v.predikat) + '</select></td>';
           }).join('') + '</tr>';
         }).join('') + '</tbody></table></div></div>';
       isi.querySelectorAll('[data-f]').forEach(function (x) {
@@ -1573,7 +1635,7 @@ function halKesantrian(k) {
           '<div class="kecil muted" style="font-weight:700">CATATAN OTOMATIS</div><div class="deskripsi-otomatis" id="ksOtomatis"></div></div>';
       var ringkas = function () {
         $('ksTotal').textContent = 'Total: ' + totalPoin(x.pelanggaran) + ' poin';
-        $('ksOtomatis').textContent = catatanKesantrian({ santri: santri, kesantrian: x }, d.aspek) || 'Muncul setelah ada predikat di bagian C–F.';
+        $('ksOtomatis').textContent = catatanKesantrian({ santri: santri, kesantrian: x }, d.aspek, S.pengaturan) || 'Muncul setelah ada predikat di bagian C–F.';
       };
       var gambarLanggar = function () {
         $('ksLanggar').innerHTML = x.pelanggaran.length ? x.pelanggaran.map(function (v, i) {
@@ -1626,20 +1688,25 @@ function halKesantrian(k) {
   }).catch(function (err) { k.innerHTML = '<div class="kartu kosong">' + esc(err.message) + '</div>'; });
 }
 
-// Catatan otomatis dari predikat C–F dan poin pelanggaran.
-function catatanKesantrian(r, aspek) {
+// Catatan otomatis dari predikat C–F dan poin pelanggaran (acuan mengikuti KKM akademik).
+function catatanKesantrian(r, aspek, p) {
   var x = r.kesantrian;
   if (!x) return '';
-  var bobot = { 'Sangat Baik': 95, 'Baik': 85, 'Cukup': 75, 'Perlu Bimbingan': 60 }, angka = [], lemah = [];
+  var kkm = Number((p && p.kkm) || (S.pengaturan && S.pengaturan.kkm) || 75);
+  var bobot = bobotPredikatAkademik(kkm), angka = [], lemah = [];
   (aspek || []).forEach(function (a) {
     var v = (x.nilai || {})[a.id], n = v && bobot[v.predikat];
     if (!n) return;
     angka.push(n);
-    if (n < 80) lemah.push({ n: n, nama: a.nama });
+    if (n < bobot['Baik']) lemah.push({ n: n, nama: rapikanNamaAspekKs(a) });
   });
   if (!angka.length) return '';
   var rata = angka.reduce(function (a, b) { return a + b; }, 0) / angka.length;
-  var tingkat = rata >= 90 ? [95, 'sangat baik'] : rata >= 80 ? [85, 'baik'] : rata >= 70 ? [75, 'cukup baik'] : [0, 'masih perlu dibimbing'];
+  var huruf = predikat(Math.round(rata), kkm).huruf;
+  var tingkat = huruf === 'A' ? [bobot['Sangat Baik'], 'sangat baik']
+    : huruf === 'B' ? [bobot['Baik'], 'baik']
+    : huruf === 'C' ? [bobot['Cukup'], 'cukup baik']
+    : [0, 'masih perlu dibimbing'];
   var predikatAspek = function (id) { return ((x.nilai || {})[id] || {}).predikat; };
   // D7 = inisiatif muraja'ah mandiri: hanya dipuji bila nilainya setara dengan keseluruhan.
   var hal = bobot[predikatAspek('D7')] >= tingkat[0] ? 'kedisiplinan ibadah, kemandirian asrama, dan inisiatif muraja’ah mandiri' : 'kedisiplinan ibadah dan kemandirian asrama';
@@ -1647,12 +1714,12 @@ function catatanKesantrian(r, aspek) {
     ((x.pelanggaran || []).length ? ' pada semester ini, dengan catatan ' + totalPoin(x.pelanggaran) + ' poin pelanggaran yang perlu diperbaiki.'
       : ' serta tidak memiliki catatan pelanggaran pada semester ini.');
   // F3 = kerja sama, F6 = kepemimpinan: disebut bila belum "Sangat Baik".
-  var dorong = ['F3', 'F6'].some(function (id) { var p = predikatAspek(id); return p && p !== 'Sangat Baik'; });
+  var dorong = ['F3', 'F6'].some(function (id) { var pr = predikatAspek(id); return pr && pr !== 'Sangat Baik'; });
   teks += ' Mohon dukungan Orang Tua/Wali selama masa liburan untuk terus mendampingi shalat berjamaah, dzikir harian, dan muraja’ah Al-Qur’an' +
     (dorong ? ', serta mendorong inisiatif kerja sama dan kepemimpinan.' : '.');
   lemah.sort(function (a, b) { return a.n - b.n; });
   if (lemah.length) {
-    var tambah = ' Perlu ditingkatkan: ' + lemah.slice(0, 2).map(function (v) { return v.nama; }).join(' dan ') + '.';
+    var tambah = ' Perlu ditingkatkan dalam ' + lemah.slice(0, 2).map(function (v) { return kecilAwal(v.nama); }).join(' dan ') + '.';
     if (teks.length + tambah.length <= 450) teks += tambah;
   }
   return teks;
@@ -1666,30 +1733,41 @@ var ASPEK_BAWAAN = (function () {
         'Melaksanakan Shalat Malam', 'Melaksanakan Shalat Dhuha', 'Melaksanakan Shalat Sunnah Rawatib', 'Melaksanakan Puasa Sunnah'],
     D: ['Melaksanakan Piket Asrama', 'Disiplin ke Masjid', 'Disiplin di Asrama', 'Disiplin KBM Tahfizh',
         'Aktif Mengikuti Kegiatan', 'Menjaga Kebersihan Diri & Lingkungan', "Inisiatif Muraja'ah Mandiri"],
-    E: ['Menghafal Mufrodat', 'Menghafal Matan dan Hadits', 'Muhadhoroh'],
-    F: ['Akhlak', 'Tanggung Jawab', 'Kerja Sama', 'Kerajinan', 'Kebersihan dan Kerapihan', 'Kepemimpinan']
+    E: ['Program Hafalan Mufrodat Bahasa Arab', 'Program Hafalan Matan Ilmiah dan Hadits Pilihan', 'Program Latihan Pidato dan Dakwah (Muhadhoroh)'],
+    F: ['Akhlak', 'Tanggung Jawab', 'Kerja Sama', 'Kerajinan', 'Kebersihan dan Kerapian', 'Kepemimpinan']
   };
   var hasil = [];
   Object.keys(daftar).forEach(function (b) { daftar[b].forEach(function (nama, i) { hasil.push({ id: b + (i + 1), bagian: b, nama: nama }); }); });
   return hasil;
 })();
 
+var GANTI_NAMA_KS = {
+  'Menghafal Mufrodat': 'Program Hafalan Mufrodat Bahasa Arab',
+  'Menghafal Matan dan Hadits': 'Program Hafalan Matan Ilmiah dan Hadits Pilihan',
+  'Muhadhoroh': 'Program Latihan Pidato dan Dakwah (Muhadhoroh)',
+  'Kebersihan dan Kerapihan': 'Kebersihan dan Kerapian'
+};
+function rapikanNamaAspekKs(a) {
+  var nm = String((a && a.nama) || '').trim();
+  return GANTI_NAMA_KS[nm] || nm;
+}
+
 // Lembar 4: kesantrian (C–H), ditutup tanda tangan sesuai format PDF.
 function htmlKesantrian(r, p) {
   var x = r.kesantrian, aspek = p.aspek_kesantrian || ASPEK_BAWAAN, nilai = (x && x.nilai) || {};
   var milik = function (b) { return aspek.filter(function (a) { return a.bagian === b; }); };
-  var paruh = function (judul, kepalaTabel, badan) {
-    return '<div class="paruh"><div class="seksi">' + judul + '</div><table class="rp"><thead>' + kepalaTabel + '</thead><tbody>' + badan + '</tbody></table></div>';
+  var paruh = function (judul, kepalaTabel, badan, kelas) {
+    return '<div class="paruh"><div class="seksi">' + judul + '</div><table class="rp ' + (kelas || 'kes-tb') + '"><thead>' + kepalaTabel + '</thead><tbody>' + badan + '</tbody></table></div>';
   };
   var tabelAspek = function (bagian, judul, kolom) {
-    return paruh(judul, '<tr><th style="width:28px" class="tengah">No</th><th>' + kolom + '</th><th class="tengah" style="width:92px">Predikat</th></tr>',
+    return paruh(judul, '<tr><th style="width:22px" class="tengah">No</th><th>' + kolom + '</th><th class="tengah" style="width:1%;white-space:nowrap">Predikat</th></tr>',
       milik(bagian).map(function (a, i) {
-        return '<tr><td class="tengah">' + (i + 1) + '</td><td>' + esc(a.nama) + '</td><td class="tengah" style="font-weight:700;white-space:nowrap">' + esc((nilai[a.id] || {}).predikat) + '</td></tr>';
+        return '<tr><td class="tengah">' + (i + 1) + '</td><td class="aspek-ks">' + esc(rapikanNamaAspekKs(a)) + '</td><td class="tengah" style="font-weight:700;white-space:nowrap">' + esc((nilai[a.id] || {}).predikat) + '</td></tr>';
       }).join(''));
   };
   var langgar = (x && x.pelanggaran) || [];
   var barisLanggar = langgar.map(function (v, i) { return '<tr><td class="tengah">' + (i + 1) + '</td><td>' + esc(v.jenis) + '</td><td class="tengah">' + esc(v.poin) + '</td></tr>'; });
-  if (!barisLanggar.length) barisLanggar.push('<tr><td class="tengah">-</td><td style="font-style:italic;color:#5E6A64">Tidak ada pelanggaran</td><td class="tengah">0</td></tr>');
+  if (!barisLanggar.length) barisLanggar.push('<tr><td class="tengah">-</td><td style="font-style:italic;color:#5E6A64">Tidak ada catatan pelanggaran</td><td class="tengah">0</td></tr>');
   while (barisLanggar.length < milik('F').length) barisLanggar.push('<tr><td>&nbsp;</td><td></td><td></td></tr>');
   var ttd = function (jabatan, nama) {
     return '<div><div>' + jabatan + '</div><div class="ruang"></div><div' + (nama ? ' class="nama"' : '') + '>' + (nama ? esc(nama) : '( ........................................ )') + '</div></div>';
@@ -1698,17 +1776,16 @@ function htmlKesantrian(r, p) {
     '<div class="pdf-kepala"><span>LAPORAN TAHFIZH DAN KESANTRIAN • SALAMATUL INSAN</span><span>' + esc(r.santri.nama) + ' | Kelas ' + esc(r.santri.kelas) + ' SMA | ' + esc(p.semester) + ' ' + esc(p.tahun_pelajaran) + '</span></div>' +
     '<div class="rapor-juz utama">' + tabelAspek('C', 'C. KEGIATAN PEMBIASAAN IBADAH', 'Jenis Kegiatan Ibadah') + tabelAspek('D', 'D. KEGIATAN KEMANDIRIAN', 'Aspek Kemandirian') + '</div>' +
     '<div class="seksi">E. PROGRAM KESANTRIAN</div>' +
-    '<table class="rp sambung"><thead><tr><th style="width:28px" class="tengah">No</th><th style="width:200px">Jenis Program Kesantrian</th><th class="tengah" style="width:110px">Predikat</th><th>Keterangan</th></tr></thead><tbody>' +
+    '<table class="rp kes-tb sambung"><thead><tr><th style="width:28px" class="tengah">No</th><th>Jenis Program Kesantrian</th><th class="tengah" style="width:130px;white-space:nowrap">Predikat</th></tr></thead><tbody>' +
       milik('E').map(function (a, i) {
         var v = nilai[a.id] || {};
-        return '<tr><td class="tengah">' + (i + 1) + '</td><td>' + esc(a.nama) + '</td><td class="tengah" style="font-weight:700">' + esc(v.predikat) + '</td><td>' + (v.keterangan ? esc(v.keterangan) : '...............................................................') + '</td></tr>';
+        return '<tr><td class="tengah">' + (i + 1) + '</td><td>' + esc(rapikanNamaAspekKs(a)) + '</td><td class="tengah" style="font-weight:700;white-space:nowrap">' + esc(v.predikat) + '</td></tr>';
       }).join('') + '</tbody></table>' +
     '<div class="rapor-juz">' + tabelAspek('F', 'F. KEPRIBADIAN &amp; AKHLAK', 'Aspek Kepribadian') +
-      paruh('G. POIN &amp; CATATAN PELANGGARAN', '<tr><th style="width:28px" class="tengah">No</th><th>Jenis Pelanggaran</th><th class="tengah" style="width:56px">Poin</th></tr>',
+      paruh('G. POIN &amp; CATATAN PELANGGARAN', '<tr><th style="width:22px" class="tengah">No</th><th>Jenis Pelanggaran</th><th class="tengah" style="width:58px;white-space:nowrap">Poin</th></tr>',
         barisLanggar.join('') + '<tr><td class="total" colspan="2">Total Poin Pelanggaran</td><td class="total tengah" style="white-space:nowrap">' + totalPoin(langgar) + ' Poin</td></tr>') + '</div>' +
     '<div class="pdf-label">H. CATATAN &amp; REKOMENDASI KESANTRIAN</div>' +
-    '<div class="pdf-catatan sambung">' + esc((x && x.catatan) || catatanKesantrian(r, aspek)) + '</div>' +
-    KET_PREDIKAT +
+    '<div class="pdf-catatan sambung">' + esc((x && x.catatan) || catatanKesantrian(r, aspek, p)) + '</div>' +
     '<div><div style="text-align:right">' + esc(p.kota_ttd || '') + ', ' + esc(p.tanggal_rapor || '..........................') + '</div>' +
     '<div class="ttd">' + ttd('Orang Tua / Wali Santri,') + ttd('Musyrif,', x && x.musyrif) + ttd('Kepala Tahfizh dan Kesantrian,', p.kepala_tahfizh || 'Makhfudh Agung Sidiq, S.Pd.') + '</div></div>' +
     '</div>';
