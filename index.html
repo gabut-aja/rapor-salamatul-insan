@@ -196,23 +196,25 @@ table.nilai tr.pilih td{background:var(--hijau-soft)!important}
 @keyframes muat{0%{transform:translateX(-100%)}100%{transform:translateX(400%)}}
 
 /* rapor */
-.rapor-kertas{position:relative;width:210mm;max-width:100%;min-height:297mm;margin:0 auto;background:#fff;padding:38px 26px 24px 26px;color:#16231E;font-size:12px;box-shadow:0 2px 12px rgba(0,0,0,.08);display:flex;flex-direction:column;gap:10px}
+.rapor-kertas{position:relative;width:210mm;max-width:100%;min-height:297mm;margin:0 auto;background:#fff;padding:24px 26px;color:#16231E;font-size:12px;box-shadow:0 2px 12px rgba(0,0,0,.08);display:flex;flex-direction:column;gap:10px}
+.rapor-kertas.bio-lembar{padding-top:40px}
 .rapor-kertas>*:not(.rapor-wm){position:relative;z-index:1}
 .rapor-wm{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:105mm;max-width:58%;height:auto;opacity:.14;filter:saturate(1.15);pointer-events:none;z-index:0;user-select:none}
 .rapor-judul{text-align:center;font-size:14px;font-weight:700;letter-spacing:1px}
+.bio-lembar .rapor-judul{font-size:1.4em;margin-bottom:6mm}
 .rapor-id{display:grid;grid-template-columns:1.38fr 1fr;gap:4px 16px}
 .rapor-id div{display:flex}
 .rapor-id span:first-child{width:88px;color:#4A544F;flex-shrink:0}
 .rapor-id div:nth-child(even) span:first-child{width:108px}
 .rapor-id span:last-child{font-weight:600}
-table.bio{width:100%;border-collapse:collapse;font-size:1.05em}
-table.bio td{padding:.42em .3em;vertical-align:top;line-height:1.35}
-table.bio td.no{width:2.2em;text-align:right;padding-right:.6em}
-table.bio td.lbl{width:15.5em}
+table.bio{width:100%;border-collapse:collapse;font-size:1.18em}
+table.bio td{padding:.44em .3em;vertical-align:top;line-height:1.4}
+table.bio td.no{width:2.1em;text-align:right;padding-right:.55em}
+table.bio td.lbl{width:14.8em}
 table.bio td.tt{width:1em}
 table.bio td.isi{font-weight:600}
 table.bio tr.sub td.lbl{padding-left:1.4em}
-.bio-kaki{display:flex;justify-content:space-between;align-items:flex-end;margin-top:auto;padding:0 6mm 14mm 6mm}
+.bio-kaki{display:flex;justify-content:space-between;align-items:flex-end;margin-top:auto;padding:0 6mm 14mm 6mm;font-size:1.12em}
 .bio-foto{width:30mm;height:40mm;border:1px solid #16231E;display:flex;align-items:center;justify-content:center;color:#7A847E;font-size:11px;text-align:center}
 .bio-ttd{text-align:center;min-width:62mm}
 table.rp{width:100%;border-collapse:collapse;font-size:11.5px}
@@ -247,7 +249,8 @@ table.rp th{border-bottom:2px solid #C8962E}
 .pdf>.sambung{margin-top:-10px}
 #areaCetak{display:none}
 /* lembar cetak: selalu selebar & setinggi A4; ukuran huruf diatur paskanLembar() */
-#areaCetak .rapor-kertas{box-shadow:none;width:210mm;max-width:none;height:296.5mm;min-height:0;overflow:hidden;margin:0;padding:24mm 14mm 10mm 14mm;gap:10px;font-size:var(--hrf,12px);break-after:page}
+#areaCetak .rapor-kertas{box-shadow:none;width:210mm;max-width:none;height:296.5mm;min-height:0;overflow:hidden;margin:0;padding:10mm 12mm;gap:10px;font-size:var(--hrf,12px);break-after:page}
+#areaCetak .rapor-kertas.bio-lembar{padding:24mm 14mm 10mm 14mm}
 #areaCetak .rapor-kertas:last-child{break-after:auto}
 #areaCetak .rapor-kertas>*{flex-shrink:0}
 #areaCetak .rapor-kertas>.utama{flex-grow:1}
@@ -1935,8 +1938,8 @@ function htmlBiodata(r, p) {
   var induk = function (label) { n++; return '<tr><td class="no">' + n + '.</td><td class="lbl" colspan="3">' + label + '</td></tr>'; };
   var sub = function (label, v) { return '<tr class="sub"><td></td><td class="lbl">' + label + '</td><td class="tt">:</td><td class="isi">' + isi(v) + '</td></tr>'; };
   var diterima = b.diterima_kelas ? labelKelas(String(b.diterima_kelas)) : '';
-  return '<div class="rapor-kertas">' + raporWatermark() +
-    '<div class="rapor-judul" style="margin-bottom:4mm">DATA DIRI SANTRI</div>' +
+  return '<div class="rapor-kertas bio-lembar">' + raporWatermark() +
+    '<div class="rapor-judul">DATA DIRI SANTRI</div>' +
     '<table class="bio"><tbody>' +
     baris('Nama Santri', r.santri.nama) +
     baris('Nomor Induk Santri (NIS)', r.santri.nis) +
