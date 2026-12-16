@@ -2082,7 +2082,7 @@ function halMaster(k) {
           return '<td' + (c[0] === 'nama' || c[0] === 'nama_mapel' ? ' style="font-weight:600"' : '') + '>' + esc(v === '' ? '—' : v) + '</td>';
         }).join('') + '<td style="white-space:nowrap;text-align:right"><button class="btn polos kecil" data-ubah="' + i + '">Ubah</button>' +
           (MS.tab === 'Guru' ? ' <button class="btn polos kecil" data-reset="' + i + '">Reset sandi</button>' : '') +
-          (MS.tab === 'Pengampu' ? ' <button class="btn bahaya kecil" data-hapus="' + i + '">Hapus</button>' : '') + '</td></tr>';
+          (MS.tab === 'Pengampu' || MS.tab === 'Mapel' ? ' <button class="btn bahaya kecil" data-hapus="' + i + '">Hapus</button>' : '') + '</td></tr>';
       }).join('') : '<tr><td colspan="9" class="kosong">Belum ada data.</td></tr>') + '</tbody></table></div></div>';
     k.querySelectorAll('[data-ms]').forEach(function (b) { b.onclick = function () { MS.tab = b.dataset.ms; buka('master'); }; });
     $('msTambah').onclick = function () { formMaster(null); };
@@ -2098,6 +2098,12 @@ function halMaster(k) {
     k.querySelectorAll('[data-hapus]').forEach(function (b) {
       b.onclick = function () {
         var r = d.baris[+b.dataset.hapus];
+        if (MS.tab === 'Mapel') {
+          konfirmasi('Hapus mapel?', 'Mapel <b>' + esc(r.nama) + '</b> beserta pengampu &amp; TP-nya akan dihapus permanen. (Mapel yang sudah memiliki nilai santri tidak bisa dihapus.)', 'Hapus', true).then(function (ya) {
+            if (ya) panggil('hapusMapel', { id: r.id }).then(segarkanAwal).then(function () { toast('Mapel dihapus.'); buka('master'); }).catch(gagal);
+          });
+          return;
+        }
         konfirmasi('Hapus pengampu?', esc(r.nama_guru) + ' tidak lagi mengampu ' + esc(r.nama_mapel) + '. Nilai yang sudah diisi tetap tersimpan.', 'Hapus', true).then(function (ya) {
           if (ya) panggil('hapusPengampu', { id: r.id }).then(segarkanAwal).then(function () { toast('Pengampu dihapus.'); buka('master'); }).catch(gagal);
         });
