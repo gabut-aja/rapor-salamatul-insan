@@ -1697,21 +1697,45 @@ function halKesantrian(k) {
       });
     };
 
+    var isMatan = function (a) { return a.id === 'E2' || /matan|mutun/i.test(String(a.nama || '')); };
     var grid = function (isi) {
       var aspek = d.aspek.filter(function (a) { return a.bagian === KS.tab; });
       if (!aspek.length) { isi.innerHTML = '<div class="kartu kosong">Belum ada aspek di bagian ini (lihat tab KesantrianAspek di Sheet).</div>'; return; }
-      isi.innerHTML = '<div class="kartu" style="overflow:hidden"><div class="gulir"><table class="tb kes"><thead><tr><th>Santri</th>' +
+      var isProgram = KS.tab === 'E';
+      var hmMap = d.hifdzulMutun || {};
+      isi.innerHTML = (isProgram ? '<div class="kartu kartu-isi kecil muted" style="margin-bottom:10px;line-height:1.5">Bagian <b>E. Program Kesantrian</b> menggunakan <b>nilai angka (0–100)</b>. Mufrodat dan Pidato/Muhadhoroh diinput manual, sedangkan <b>Hafalan Matan Ilmiah &amp; Hadits Pilihan</b> otomatis mengambil dari nilai akhir mapel <b>Hifdzul Mutun</b>.</div>' : '') +
+        '<div class="kartu" style="overflow:hidden"><div class="gulir"><table class="tb kes"><thead><tr><th>Santri</th>' +
         aspek.map(function (a) {
+          if (isProgram) {
+            return '<th>' + esc(rapikanNamaAspekKs(a)) + '<div class="muted kecil" style="font-weight:400;margin-top:4px">' + (isMatan(a) ? 'Otomatis (Hifdzul Mutun)' : 'Input nilai 0–100') + '</div></th>';
+          }
           return '<th>' + esc(rapikanNamaAspekKs(a)) + (d.dikunci ? '' : '<select class="sel" data-semua="' + esc(a.id) + '" aria-label="Isi yang masih kosong: ' + esc(rapikanNamaAspekKs(a)) + '" style="display:block;margin-top:8px;height:34px;font-weight:400">' + opsi('', 'Isi kosong…') + '</select>') + '</th>';
         }).join('') + '</tr></thead><tbody>' +
         d.santri.map(function (s, i) {
           return '<tr><td>' + (i + 1) + '. ' + esc(s.nama) + '</td>' + aspek.map(function (a) {
             var v = e[s.id].nilai[a.id], kunci = ' data-sid="' + s.id + '" data-aid="' + esc(a.id) + '"';
+            if (isProgram) {
+              if (isMatan(a)) {
+                var naHm = hmMap[s.id];
+                return '<td class="tengah"><span class="hitung" title="Diambil otomatis dari Nilai Akhir Hifdzul Mutun">' + (naHm !== undefined && naHm !== null && naHm !== '' ? esc(naHm) : '—') + '</span></td>';
+              }
+              var valNum = /^\d+(\.\d+)?$/.test(String(v.predikat || '').trim()) ? String(v.predikat).trim() : '';
+              return '<td class="tengah"><input class="inp-n" style="width:74px" type="number" min="0" max="100" placeholder="0–100"' + kunci + ' data-f="predikat" value="' + esc(valNum) + '" aria-label="' + esc(rapikanNamaAspekKs(a) + ' · ' + s.nama) + '"' + dis + '></td>';
+            }
             return '<td><select class="sel"' + kunci + ' data-f="predikat" aria-label="' + esc(rapikanNamaAspekKs(a) + ' · ' + s.nama) + '"' + dis + '>' + opsi(v.predikat) + '</select></td>';
           }).join('') + '</tr>';
         }).join('') + '</tbody></table></div></div>';
       isi.querySelectorAll('[data-f]').forEach(function (x) {
-        x[x.tagName === 'SELECT' ? 'onchange' : 'oninput'] = function () { e[x.dataset.sid].nilai[x.dataset.aid][x.dataset.f] = x.value; cek(); };
+        x[x.tagName === 'SELECT' ? 'onchange' : 'oninput'] = function () {
+          var val = x.value;
+          if (x.type === 'number' && val !== '') {
+            var n = Number(val);
+            if (n < 0) { val = '0'; x.value = val; }
+            else if (n > 100) { val = '100'; x.value = val; }
+          }
+          e[x.dataset.sid].nilai[x.dataset.aid][x.dataset.f] = val;
+          cek();
+        };
       });
       isi.querySelectorAll('[data-semua]').forEach(function (x) {
         x.onchange = function () {
@@ -1863,6 +1887,21 @@ function rapikanNamaAspekKs(a) {
   return GANTI_NAMA_KS[nm] || nm;
 }
 
+function nilaiHifdzulMutunRapor(r) {
+  if (r && r.nilai_hifdzul_mutun !== null && r.nilai_hifdzul_mutun !== undefined && r.nilai_hifdzul_mutun !== '') {
+    return String(r.nilai_hifdzul_mutun);
+  }
+  var ketemu = '';
+  ((r && r.kelompok) || []).forEach(function (g) {
+    (g.mapel || []).forEach(function (m) {
+      if (!ketemu && /hif[dz]h?ul\s*mutun|hifdzul|mutun/i.test(String(m.nama || '')) && m.na !== null && m.na !== undefined) {
+        ketemu = String(m.na);
+      }
+    });
+  });
+  return ketemu;
+}
+
 // Lembar 4: kesantrian (C–H), ditutup tanda tangan sesuai format PDF.
 function htmlKesantrian(r, p) {
   var x = r.kesantrian, aspek = p.aspek_kesantrian || ASPEK_BAWAAN, nilai = (x && x.nilai) || {};
@@ -1887,10 +1926,14 @@ function htmlKesantrian(r, p) {
     '<div class="pdf-kepala"><span>LAPORAN TAHFIZH DAN KESANTRIAN • SALAMATUL INSAN</span><span>' + esc(r.santri.nama) + ' | Kelas ' + esc(r.santri.kelas) + ' SMA | ' + esc(p.semester) + ' ' + esc(p.tahun_pelajaran) + '</span></div>' +
     '<div class="rapor-juz utama">' + tabelAspek('C', 'C. KEGIATAN PEMBIASAAN IBADAH', 'Jenis Kegiatan Ibadah') + tabelAspek('D', 'D. KEGIATAN KEMANDIRIAN', 'Aspek Kemandirian') + '</div>' +
     '<div class="seksi">E. PROGRAM KESANTRIAN</div>' +
-    '<table class="rp kes-tb sambung"><thead><tr><th style="width:28px" class="tengah">No</th><th>Jenis Program Kesantrian</th><th class="tengah" style="width:130px;white-space:nowrap">Predikat</th></tr></thead><tbody>' +
+    '<table class="rp kes-tb sambung"><thead><tr><th style="width:28px" class="tengah">No</th><th>Jenis Program Kesantrian</th><th class="tengah" style="width:130px;white-space:nowrap">Nilai</th></tr></thead><tbody>' +
       milik('E').map(function (a, i) {
         var v = nilai[a.id] || {};
-        return '<tr><td class="tengah">' + (i + 1) + '</td><td>' + esc(rapikanNamaAspekKs(a)) + '</td><td class="tengah" style="font-weight:700;white-space:nowrap">' + esc(v.predikat) + '</td></tr>';
+        var isMatan = a.id === 'E2' || /matan|mutun/i.test(String(a.nama || ''));
+        var tampilNilai = isMatan
+          ? nilaiHifdzulMutunRapor(r)
+          : (/^\d+(\.\d+)?$/.test(String(v.predikat || '').trim()) ? String(v.predikat).trim() : '');
+        return '<tr><td class="tengah">' + (i + 1) + '</td><td>' + esc(rapikanNamaAspekKs(a)) + '</td><td class="tengah" style="font-weight:700;white-space:nowrap">' + esc(tampilNilai) + '</td></tr>';
       }).join('') + '</tbody></table>' +
     '<div class="rapor-juz">' + tabelAspek('F', 'F. KEPRIBADIAN &amp; AKHLAK', 'Aspek Kepribadian') +
       paruh('G. POIN &amp; CATATAN PELANGGARAN', '<tr><th style="width:22px" class="tengah">No</th><th>Jenis Pelanggaran</th><th class="tengah" style="width:58px;white-space:nowrap">Poin</th></tr>',
