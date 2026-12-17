@@ -628,7 +628,7 @@ function rentangPredikat(kkm) {
   return [['A', a + ' – 100', 'sangat baik'], ['B', b + ' – ' + (a - 1), 'baik'], ['C', kkm + ' – ' + (b - 1), 'cukup'], ['D', '0 – ' + (kkm - 1), 'perlu dimaksimalkan']];
 }
 // Batas huruf agar rapor muat satu lembar. Deskripsi otomatis = ±82 huruf + 2 kalimat TP.
-var MAKS = { tp: 100, capaian: 300, catatan: 300 };
+var MAKS = { tp: 100, capaian: 220, catatan: 300 };
 function sisaHuruf(isian, maks) {
   var ket = document.createElement('span');
   ket.className = 'muted kecil'; ket.style.alignSelf = 'flex-end';
@@ -639,6 +639,33 @@ function sisaHuruf(isian, maks) {
 function kecilAwal(s) {
   s = String(s || '').trim().replace(/\.+$/, '');
   return s ? s.charAt(0).toLowerCase() + s.slice(1) : '';
+}
+function ringkasFrasaTP(s) {
+  return kecilAwal(s)
+    .replace(/^(?:peserta didik|siswa|santri)\s+(?:mampu|dapat)\s+/i, '')
+    .replace(/^(?:mampu|dapat)\s+/i, '')
+    .replace(/\s+(?:secara|dengan)\s+(?:baik dan benar|benar dan tepat|baik|benar|tepat|lancar)$/i, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+function potongKata(s, maks) {
+  if (s.length <= maks) return s;
+  var p = s.slice(0, Math.max(8, maks));
+  var sp = p.lastIndexOf(' ');
+  if (sp > 6) p = p.slice(0, sp);
+  return p.replace(/[,;:\-\s]+$/, '');
+}
+function hapusKerjaBerulang(arr) {
+  if (arr.length <= 1) return arr.slice();
+  var awal0 = (arr[0].match(/^([a-z\u00C0-\u024F']+)(?=\s+)/i) || [])[1];
+  if (!awal0) return arr.slice();
+  var pref = awal0.toLowerCase() + ' ';
+  return arr.map(function (t, i) {
+    if (i > 0 && t.toLowerCase().indexOf(pref) === 0 && t.length > pref.length + 3) {
+      return t.slice(pref.length).trim();
+    }
+    return t;
+  });
 }
 function gabungDaftar(arr) {
   if (!arr.length) return '';
@@ -661,7 +688,7 @@ function susunDeskripsiSemua(tpNilai, na, kkm) {
     if (isNaN(val)) return;
     if (val < kkmFloor) val = kkmFloor;
     var kata = predikat(val, kkm).kata;
-    var teks = kecilAwal(t.deskripsi);
+    var teks = ringkasFrasaTP(t.deskripsi);
     if (!teks) return;
     if (!grup[kata]) grup[kata] = [];
     grup[kata].push(teks);
@@ -669,14 +696,41 @@ function susunDeskripsiSemua(tpNilai, na, kkm) {
 
   var aktif = urutan.filter(function (k) { return grup[k] && grup[k].length; });
   if (!aktif.length) return '';
-  return aktif.map(function (kata, idx) {
-    var isi = gabungDaftar(grup[kata]);
-    if (kata === 'perlu dimaksimalkan') {
-      return idx === 0 ? 'Perlu memaksimalkan kemampuan dalam ' + isi : 'namun perlu memaksimalkan kemampuan dalam ' + isi;
-    }
-    if (idx === 0) return 'Memiliki kemampuan ' + kata + ' dalam ' + isi;
-    return (idx === aktif.length - 1 ? 'serta kemampuan ' : 'kemampuan ') + kata + ' dalam ' + isi;
-  }).join(', ') + '.';
+
+  var rakit = function (batasItem) {
+    return aktif.map(function (kata, idx) {
+      var list = hapusKerjaBerulang(grup[kata]).map(function (t) {
+        return batasItem ? potongKata(t, batasItem) : t;
+      });
+      var isi = gabungDaftar(list);
+      if (kata === 'perlu dimaksimalkan') {
+        return idx === 0 ? 'Perlu bimbingan dalam ' + isi : 'namun perlu bimbingan dalam ' + isi;
+      }
+      var cap = kata.charAt(0).toUpperCase() + kata.slice(1);
+      if (idx === 0) return cap + ' dalam ' + isi;
+      return (idx === aktif.length - 1 ? 'serta ' : '') + kata + ' dalam ' + isi;
+    }).join(', ') + '.';
+  };
+
+  var maks = MAKS.capaian || 220;
+  var hasil = rakit(0);
+  if (hasil.length <= maks) return hasil;
+
+  var totalTP = aktif.reduce(function (a, k) { return a + grup[k].length; }, 0);
+  var overhead = hasil.length - aktif.reduce(function (a, k) {
+    return a + hapusKerjaBerulang(grup[k]).reduce(function (b, t) { return b + t.length; }, 0);
+  }, 0);
+  var batas = Math.max(16, Math.floor((maks - overhead) / Math.max(1, totalTP)));
+  hasil = rakit(batas);
+  while (hasil.length > maks && batas > 12) {
+    batas -= 2;
+    hasil = rakit(batas);
+  }
+  return hasil.length > maks ? potongKata(hasil.replace(/\.$/, ''), maks - 1) + '.' : hasil;
+}
+function kotaTtd(p) {
+  var k = String((p && p.kota_ttd) || '').trim();
+  return (!k || /^ciampea$/i.test(k)) ? 'Bogor' : k;
 }
 function hitungNilai(tp, sts, sas, p) {
   var kkm = Number(p.kkm || 75);
@@ -1977,7 +2031,7 @@ function htmlKesantrian(r, p) {
         barisLanggar.join('') + '<tr><td class="total" colspan="2">Total Poin Pelanggaran</td><td class="total tengah" style="white-space:nowrap">' + totalPoin(langgar) + ' Poin</td></tr>') + '</div>' +
     '<div class="pdf-label">H. CATATAN &amp; REKOMENDASI KESANTRIAN</div>' +
     '<div class="pdf-catatan sambung">' + esc((x && x.catatan) || catatanKesantrian(r, aspek, p)) + '</div>' +
-    '<div><div style="text-align:right">' + esc(p.kota_ttd || 'Ciampea') + ', ' + esc(p.tanggal_rapor || '20 Desember 2026') + '</div>' +
+    '<div><div style="text-align:right">' + esc(kotaTtd(p)) + ', ' + esc(p.tanggal_rapor || '20 Desember 2026') + '</div>' +
     '<div class="ttd">' + ttd('Orang Tua / Wali Santri,') + ttd('Musyrif,', x && x.musyrif) + ttd('Kepala Tahfizh dan Kesantrian,', p.kepala_tahfizh || 'Makhfudh Agung Sidiq, S.Pd.') + '</div></div>' +
     '</div>';
 }
@@ -2199,7 +2253,7 @@ function cetakLeger(d) {
     '<table><thead>' + th + '</thead><tbody>' + tb + '</tbody><tfoot>' + tf + '</tfoot></table>' +
     '<div style="display:flex;justify-content:space-between;padding:0 12mm;margin-top:10mm;font-size:10.5px;line-height:1.45;page-break-inside:avoid">' +
       '<div style="text-align:center;min-width:58mm"><div>&nbsp;</div><div>Wali Kelas</div><div style="height:22mm"></div><div style="font-weight:700">' + esc(p.wali_kelas || '(.................................)') + '</div></div>' +
-      '<div style="text-align:center;min-width:58mm"><div>' + esc(p.kota_ttd || 'Ciampea') + ', ' + esc(p.tanggal_rapor || '20 Desember 2026') + '</div><div>Kepala Sekolah</div><div style="height:22mm"></div><div style="font-weight:700">' + esc(p.pimpinan || '(.................................)') + '</div></div>' +
+      '<div style="text-align:center;min-width:58mm"><div>' + esc(kotaTtd(p)) + ', ' + esc(p.tanggal_rapor || '20 Desember 2026') + '</div><div>Kepala Sekolah</div><div style="height:22mm"></div><div style="font-weight:700">' + esc(p.pimpinan || '(.................................)') + '</div></div>' +
     '</div></div>';
   setTimeout(function () { window.print(); }, 150);
 }
@@ -2341,7 +2395,7 @@ function htmlBiodata(r, p) {
       : '') +
     '</tbody></table>' +
     '<div class="bio-kaki"><div class="bio-foto">Pas foto<br>3 × 4</div>' +
-    '<div class="bio-ttd"><div>' + esc(p.kota_ttd || 'Ciampea') + ', ' + esc(p.tanggal_rapor || '20 Desember 2026') + '</div><div>Kepala Sekolah</div>' +
+    '<div class="bio-ttd"><div>' + esc(kotaTtd(p)) + ', ' + esc(p.tanggal_rapor || '20 Desember 2026') + '</div><div>Kepala Sekolah</div>' +
     '<div style="height:22mm"></div><div style="font-weight:600">' + esc(p.pimpinan || '(.................................)') + '</div></div></div></div>';
 }
 
@@ -2369,7 +2423,7 @@ function htmlRapor(r, p) {
     '<table class="rp" style="width:210px;flex-shrink:0"><thead><tr><th colspan="2">Ketidakhadiran</th></tr></thead><tbody><tr><td>Sakit</td><td class="tengah">' + Math.min(r.hadir.S, 10) + ' hari</td></tr><tr><td>Izin</td><td class="tengah">' + Math.min(r.hadir.I, 5) + ' hari</td></tr><tr><td>Tanpa keterangan</td><td class="tengah">' + Math.min(r.hadir.A, 2) + ' hari</td></tr></tbody></table></div>' +
     '<div class="ttd"><div><div>&nbsp;</div><div>Orang Tua/Wali</div><div class="ruang"></div><div class="nama" style="font-weight:400">(.................................)</div></div>' +
     '<div><div>&nbsp;</div><div>Wali Kelas</div><div class="ruang"></div><div class="nama">' + esc(p.wali_kelas || '(.................................)') + '</div></div>' +
-    '<div><div>' + esc(p.kota_ttd || 'Ciampea') + ', ' + esc(p.tanggal_rapor || '20 Desember 2026') + '</div><div>Kepala Sekolah</div><div class="ruang"></div><div class="nama">' + esc(p.pimpinan || '') + '</div></div></div></div>';
+    '<div><div>' + esc(kotaTtd(p)) + ', ' + esc(p.tanggal_rapor || '20 Desember 2026') + '</div><div>Kepala Sekolah</div><div class="ruang"></div><div class="nama">' + esc(p.pimpinan || '') + '</div></div></div></div>';
 }
 
 function cetak(daftar, p) {
