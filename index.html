@@ -653,7 +653,11 @@ function potongKata(s, maks) {
   var p = s.slice(0, Math.max(8, maks));
   var sp = p.lastIndexOf(' ');
   if (sp > 6) p = p.slice(0, sp);
-  return p.replace(/[,;:\-\s]+$/, '');
+  p = p.replace(/[,;:\-\s]+$/, '');
+  while (/\s+(?:dan|atau|serta|yang|di|ke|dari|pada|untuk|dalam|dengan|secara|menggunakan|melalui|sebagai|bagi)$/i.test(p)) {
+    p = p.replace(/\s+(?:dan|atau|serta|yang|di|ke|dari|pada|untuk|dalam|dengan|secara|menggunakan|melalui|sebagai|bagi)$/i, '').replace(/[,;:\-\s]+$/, '');
+  }
+  return p;
 }
 function hapusKerjaBerulang(arr) {
   if (arr.length <= 1) return arr.slice();
