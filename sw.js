@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rapor-pondok-v8';
+const CACHE_NAME = 'rapor-pondok-v9';
 const APP_SHELL = ['./', './manifest.json', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', (event) => {

@@ -636,14 +636,51 @@ function sisaHuruf(isian, maks) {
   isian.maxLength = maks; isian.addEventListener('input', tulis); tulis();
   isian.insertAdjacentElement('afterend', ket);
 }
-function kecilAwal(s) { s = String(s || ''); return s.charAt(0).toLowerCase() + s.slice(1); }
-function susunDeskripsi(mx, mn, pM, pm) {
-  var D = 'perlu dimaksimalkan', a = kecilAwal(mx.deskripsi), b = kecilAwal(mn.deskripsi);
-  if (mx === mn) return pM === D ? 'Perlu memaksimalkan kemampuan dalam ' + a + '.' : 'Memiliki kemampuan ' + pM + ' dalam ' + a + '.';
-  if (pM === pm) return pM === D ? 'Perlu memaksimalkan kemampuan dalam ' + a + ' dan ' + b + '.' : 'Memiliki kemampuan ' + pM + ' dalam ' + a + ' dan ' + b + '.';
-  return 'Memiliki kemampuan ' + pM + ' dalam ' + a + ', ' + (pm === D ? 'namun perlu memaksimalkan kemampuan' : 'kemampuan ' + pm) + ' dalam ' + b + '.';
+function kecilAwal(s) {
+  s = String(s || '').trim().replace(/\.+$/, '');
+  return s ? s.charAt(0).toLowerCase() + s.slice(1) : '';
+}
+function gabungDaftar(arr) {
+  if (!arr.length) return '';
+  if (arr.length === 1) return arr[0];
+  if (arr.length === 2) return arr[0] + ' dan ' + arr[1];
+  return arr.slice(0, -1).join(', ') + ', dan ' + arr[arr.length - 1];
+}
+function susunDeskripsiSemua(tpNilai, na, kkm) {
+  var kkmFloor = Math.max(75, Number(kkm || 75));
+  var daftar = (tpNilai || []).filter(function (t) { return String(t.deskripsi || '').trim(); });
+  if (!daftar.length) return '';
+  var adaNilaiTP = daftar.some(function (t) { return t.nilai !== null && t.nilai !== '' && t.nilai !== undefined; });
+  if (!adaNilaiTP && na === null) return '';
+
+  var urutan = ['sangat baik', 'baik', 'cukup', 'perlu dimaksimalkan'];
+  var grup = {};
+  daftar.forEach(function (t) {
+    var ada = t.nilai !== null && t.nilai !== '' && t.nilai !== undefined;
+    var val = ada ? Number(t.nilai) : Number(na);
+    if (isNaN(val)) return;
+    if (val < kkmFloor) val = kkmFloor;
+    var kata = predikat(val, kkm).kata;
+    var teks = kecilAwal(t.deskripsi);
+    if (!teks) return;
+    if (!grup[kata]) grup[kata] = [];
+    grup[kata].push(teks);
+  });
+
+  var aktif = urutan.filter(function (k) { return grup[k] && grup[k].length; });
+  if (!aktif.length) return '';
+  return aktif.map(function (kata, idx) {
+    var isi = gabungDaftar(grup[kata]);
+    if (kata === 'perlu dimaksimalkan') {
+      return idx === 0 ? 'Perlu memaksimalkan kemampuan dalam ' + isi : 'namun perlu memaksimalkan kemampuan dalam ' + isi;
+    }
+    if (idx === 0) return 'Memiliki kemampuan ' + kata + ' dalam ' + isi;
+    return (idx === aktif.length - 1 ? 'serta kemampuan ' : 'kemampuan ') + kata + ' dalam ' + isi;
+  }).join(', ') + '.';
 }
 function hitungNilai(tp, sts, sas, p) {
+  var kkm = Number(p.kkm || 75);
+  var kkmFloor = Math.max(75, kkm);
   var isi = tp.filter(function (t) { return t.nilai !== null && t.nilai !== '' && t.nilai !== undefined; });
   var rata = isi.length ? isi.reduce(function (a, t) { return a + Number(t.nilai); }, 0) / isi.length : null;
   var jml = 0, bbt = 0, bagian = [];
@@ -651,14 +688,14 @@ function hitungNilai(tp, sts, sas, p) {
   if (sts !== null && sts !== '' && sts !== undefined && p.bobot_sts > 0) { jml += p.bobot_sts * sts; bbt += p.bobot_sts; bagian.push(p.bobot_sts + ' × ' + sts); }
   if (sas !== null && sas !== '' && sas !== undefined && p.bobot_sas > 0) { jml += p.bobot_sas * sas; bbt += p.bobot_sas; bagian.push(p.bobot_sas + ' × ' + sas); }
   var na = bbt ? Math.round(jml / bbt) : null;
-  var pr = na === null ? null : predikat(na, p.kkm);
-  var desk = '', mx = null, mn = null;
+  if (na !== null && na < kkmFloor) na = kkmFloor;
+  var pr = na === null ? null : predikat(na, kkm);
+  var mx = null, mn = null;
   if (isi.length) {
     mx = isi[0]; mn = isi[0];
     isi.forEach(function (t) { if (Number(t.nilai) > Number(mx.nilai)) mx = t; if (Number(t.nilai) <= Number(mn.nilai)) mn = t; });
-    var pM = predikat(Number(mx.nilai), p.kkm).kata, pm = predikat(Number(mn.nilai), p.kkm).kata;
-    desk = susunDeskripsi(mx, mn, pM, pm);
   }
+  var desk = susunDeskripsiSemua(tp, na, kkm);
   return { rata: rata, na: na, predikat: pr ? pr.huruf : '', predikatKata: pr ? pr.kata : '', deskripsi: desk,
            rumus: bbt ? '(' + bagian.join(' + ') + ') ÷ ' + bbt : '—', tpMax: mx, tpMin: mn };
 }
