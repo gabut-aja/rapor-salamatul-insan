@@ -1910,14 +1910,16 @@ var R = { pilih: null, lembar: 'akademik', urutLeger: 'nama', cariLeger: '' };
 function olahDataLeger(d) {
   var p = d.pengaturan || {};
   var kkm = Number(p.kkm || 75);
+  var kunciMapel = function (g, m) { return m.id || (String(g.nama || '') + '::' + String(m.nama || '')); };
   var mapelList = [];
   var adaMapel = {};
   (d.rapor || []).forEach(function (r) {
     (r.kelompok || []).forEach(function (g) {
       (g.mapel || []).forEach(function (m) {
-        if (!adaMapel[m.id]) {
-          adaMapel[m.id] = true;
-          mapelList.push({ id: m.id, nama: m.nama, jenis: m.jenis || '', kelompok: g.nama });
+        var key = kunciMapel(g, m);
+        if (!adaMapel[key]) {
+          adaMapel[key] = true;
+          mapelList.push({ id: key, nama: m.nama, jenis: m.jenis || '', kelompok: g.nama });
         }
       });
     });
@@ -1925,7 +1927,7 @@ function olahDataLeger(d) {
   mapelList.forEach(function (mp) {
     var punyaAngka = (d.rapor || []).some(function (r) {
       var found = null;
-      (r.kelompok || []).forEach(function (g) { (g.mapel || []).forEach(function (m) { if (m.id === mp.id) found = m; }); });
+      (r.kelompok || []).forEach(function (g) { (g.mapel || []).forEach(function (m) { if (kunciMapel(g, m) === mp.id) found = m; }); });
       return found && found.na !== null && found.na !== undefined;
     });
     mp.isEkskul = mp.jenis === 'ekskul' || (!punyaAngka && /ekskul|ekstrakurikuler/i.test(mp.kelompok || ''));
@@ -1933,7 +1935,7 @@ function olahDataLeger(d) {
 
   var baris = (d.rapor || []).map(function (r, idx) {
     var byId = {};
-    (r.kelompok || []).forEach(function (g) { (g.mapel || []).forEach(function (m) { byId[m.id] = m; }); });
+    (r.kelompok || []).forEach(function (g) { (g.mapel || []).forEach(function (m) { byId[kunciMapel(g, m)] = m; }); });
     var jumlah = 0, cnt = 0, bawahKkm = 0;
     mapelList.forEach(function (mp) {
       var m = byId[mp.id];
@@ -2027,7 +2029,7 @@ function htmlLeger(d) {
     L.mapel.map(function (mp) {
       return '<th title="' + esc(mp.nama) + '">' + esc(singkatMapel(mp.nama)) + (mp.isEkskul ? '<br><span style="font-weight:400;font-size:10px">(Eks)</span>' : '') + '</th>';
     }).join('') +
-    '<th>Jumlah</th><th>Rata²</th><th>Rank</th><th title="Sakit / Izin / Tanpa Keterangan">S/I/A</th></tr>';
+    '<th>Jumlah</th><th>Rata²</th><th>Peringkat</th><th title="Sakit / Izin / Tanpa Keterangan">S/I/A</th></tr>';
 
   var tbody = list.length ? list.map(function (b, i) {
     var selMapel = L.mapel.map(function (mp) {
