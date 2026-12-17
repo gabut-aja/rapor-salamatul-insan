@@ -628,7 +628,7 @@ function rentangPredikat(kkm) {
   return [['A', a + ' – 100', 'sangat baik'], ['B', b + ' – ' + (a - 1), 'baik'], ['C', kkm + ' – ' + (b - 1), 'cukup'], ['D', '0 – ' + (kkm - 1), 'perlu dimaksimalkan']];
 }
 // Batas huruf agar rapor muat satu lembar. Deskripsi otomatis = ±82 huruf + 2 kalimat TP.
-var MAKS = { tp: 100, capaian: 150, catatan: 300 };
+var MAKS = { tp: 100, capaian: 170, catatan: 300 };
 function sisaHuruf(isian, maks) {
   var ket = document.createElement('span');
   ket.className = 'muted kecil'; ket.style.alignSelf = 'flex-end';
@@ -642,6 +642,7 @@ function kecilAwal(s) {
 }
 function ringkasFrasaTP(s, buangKerja) {
   s = String(s || '')
+    .replace(/^\s*\d+[\.\)]\s*/, '')
     .replace(/\s*\([^)]*\)/g, '')
     .replace(/\s*\[[^\]]*\]/g, '')
     .trim();
@@ -652,7 +653,7 @@ function ringkasFrasaTP(s, buangKerja) {
     .replace(/\s+/g, ' ')
     .trim();
   if (buangKerja) {
-    s = s.replace(/^(?:memahami|mengenal|mengetahui|menjelaskan|mengidentifikasi|menerapkan|mempraktikkan|menguasai|menyebutkan|menganalisis|membedakan|menunjukkan|capaian)\s+/i, '').trim();
+    s = s.replace(/^(?:memahami|mengenal|mengetahui|menjelaskan|mengidentifikasi|menerapkan|mempraktikkan|menguasai|menyebutkan|menganalisis|membedakan|menunjukkan|membaca|menghafal|capaian)\s+/i, '').trim();
   }
   return s;
 }
@@ -661,12 +662,15 @@ function potongKata(s, maks) {
   var komaIdx = s.indexOf(',');
   if (komaIdx >= 10 && komaIdx <= maks) s = s.slice(0, komaIdx).trim();
   if (s.length <= maks) return s.replace(/[,;:\-\s]+$/, '');
-  var p = s.slice(0, Math.max(8, maks));
+  var p = s.slice(0, Math.max(10, maks));
   var sp = p.lastIndexOf(' ');
   if (sp > 6) p = p.slice(0, sp);
   p = p.replace(/[,;:\-\s]+$/, '');
-  while (/\s+(?:dan|atau|serta|yang|di|ke|dari|pada|untuk|dalam|dengan|secara|menggunakan|melalui|sebagai|bagi|tentang|mengenai|wa)$/i.test(p)) {
-    p = p.replace(/\s+(?:dan|atau|serta|yang|di|ke|dari|pada|untuk|dalam|dengan|secara|menggunakan|melalui|sebagai|bagi|tentang|mengenai|wa)$/i, '').replace(/[,;:\-\s]+$/, '');
+  var gantung = /\s+(?:\d+|dan|atau|serta|yang|di|ke|dari|pada|untuk|dalam|dengan|secara|menggunakan|melalui|sebagai|bagi|tentang|mengenai|wa|macam|jenis|bagian|hukum|rukun|syarat|cara|poin|hal|kaidah|pembagian|tingkatan|huruf|bacaan|sifat|macam-macam|jenis-jenis|hukum-hukum)$/i;
+  while (gantung.test(p)) {
+    var baru = p.replace(gantung, '').replace(/[,;:\-\s]+$/, '');
+    if (baru.length < 4) break;
+    p = baru;
   }
   return p;
 }
