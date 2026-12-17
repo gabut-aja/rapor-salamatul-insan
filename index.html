@@ -2117,8 +2117,10 @@ function cetakLeger(d) {
   $('areaCetak').innerHTML = '<div class="leger-cetak"><h2>LEGER NILAI RAPOR SANTRI</h2>' +
     '<div class="sub">' + esc(p.nama_pondok || 'Pondok Pesantren Tahfidz dan IT Salamatul Insan') + ' • Kelas ' + esc(p.kelas || '') + ' • Semester ' + esc(p.semester || '') + ' ' + esc(p.tahun_pelajaran || '') + ' • KKM ' + L.kkm + '</div>' +
     '<table><thead>' + th + '</thead><tbody>' + tb + '</tbody><tfoot>' + tf + '</tfoot></table>' +
-    '<div style="display:flex;justify-content:space-between;margin-top:14px;font-size:9px"><div>Wali Kelas,<br><br><br><b>' + esc(p.wali_kelas || '..............................') + '</b></div>' +
-    '<div style="text-align:right">' + esc(p.kota_ttd || 'Ciampea') + ', ' + esc(p.tanggal_rapor || '20 Desember 2026') + '<br>Kepala Sekolah,<br><br><br><b>' + esc(p.pimpinan || '..............................') + '</b></div></div></div>';
+    '<div style="display:flex;justify-content:space-between;padding:0 12mm;margin-top:10mm;font-size:10.5px;line-height:1.45;page-break-inside:avoid">' +
+      '<div style="text-align:center;min-width:58mm"><div>&nbsp;</div><div>Wali Kelas</div><div style="height:22mm"></div><div style="font-weight:700">' + esc(p.wali_kelas || '(.................................)') + '</div></div>' +
+      '<div style="text-align:center;min-width:58mm"><div>' + esc(p.kota_ttd || 'Ciampea') + ', ' + esc(p.tanggal_rapor || '20 Desember 2026') + '</div><div>Kepala Sekolah</div><div style="height:22mm"></div><div style="font-weight:700">' + esc(p.pimpinan || '(.................................)') + '</div></div>' +
+    '</div></div>';
   setTimeout(function () { window.print(); }, 150);
 }
 
