@@ -1849,7 +1849,7 @@ function halKesantrian(k) {
           if (isProgram) {
             return '<th>' + esc(rapikanNamaAspekKs(a)) + '<div class="muted kecil" style="font-weight:400;margin-top:4px">' + (isMatan(a) ? 'Otomatis (Hifdzul Mutun)' : 'Input nilai 0–100') + '</div></th>';
           }
-          return '<th>' + esc(rapikanNamaAspekKs(a)) + (d.dikunci ? '' : '<select class="sel" data-semua="' + esc(a.id) + '" aria-label="Isi yang masih kosong: ' + esc(rapikanNamaAspekKs(a)) + '" style="display:block;margin-top:8px;height:34px;font-weight:400">' + opsi('', 'Isi kosong…') + '</select>') + '</th>';
+          return '<th>' + esc(rapikanNamaAspekKs(a)) + (d.dikunci ? '' : '<select class="sel" data-semua="' + esc(a.id) + '" aria-label="Ubah semua santri: ' + esc(rapikanNamaAspekKs(a)) + '" style="display:block;margin-top:8px;height:34px;font-weight:400">' + opsi('', 'Isi semua…') + '</select>') + '</th>';
         }).join('') + '</tr></thead><tbody>' +
         d.santri.map(function (s, i) {
           return '<tr><td>' + (i + 1) + '. ' + esc(s.nama) + '</td>' + aspek.map(function (a) {
@@ -1881,7 +1881,7 @@ function halKesantrian(k) {
         x.onchange = function () {
           var aid = x.dataset.semua, pilihan = x.value;
           if (!pilihan) return;
-          d.santri.forEach(function (s) { if (!e[s.id].nilai[aid].predikat) e[s.id].nilai[aid].predikat = pilihan; });
+          d.santri.forEach(function (s) { e[s.id].nilai[aid].predikat = pilihan; });
           var geser = isi.querySelector('.gulir').scrollLeft;
           grid(isi); isi.querySelector('.gulir').scrollLeft = geser; cek();
         };
