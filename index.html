@@ -628,7 +628,7 @@ function rentangPredikat(kkm) {
   return [['A', a + ' – 100', 'sangat baik'], ['B', b + ' – ' + (a - 1), 'baik'], ['C', kkm + ' – ' + (b - 1), 'cukup'], ['D', '0 – ' + (kkm - 1), 'perlu dimaksimalkan']];
 }
 // Batas huruf agar rapor muat satu lembar. Deskripsi otomatis = ±82 huruf + 2 kalimat TP.
-var MAKS = { tp: 100, capaian: 170, catatan: 300 };
+var MAKS = { tp: 100, capaian: 200, catatan: 300 };
 function sisaHuruf(isian, maks) {
   var ket = document.createElement('span');
   ket.className = 'muted kecil'; ket.style.alignSelf = 'flex-end';
@@ -640,33 +640,55 @@ function kecilAwal(s) {
   s = String(s || '').trim().replace(/\.+$/, '');
   return s ? s.charAt(0).toLowerCase() + s.slice(1) : '';
 }
-function ringkasFrasaTP(s, buangKerja) {
+function ringkasFrasaTP(s, ringkasPenuh) {
   s = String(s || '')
     .replace(/^\s*\d+[\.\)]\s*/, '')
     .replace(/\s*\([^)]*\)/g, '')
     .replace(/\s*\[[^\]]*\]/g, '')
     .trim();
   s = kecilAwal(s)
-    .replace(/^(?:peserta didik|siswa|santri)\s+(?:mampu|dapat)\s+/i, '')
-    .replace(/^(?:mampu|dapat)\s+/i, '')
     .replace(/\s+(?:secara|dengan)\s+(?:baik dan benar|benar dan tepat|baik|benar|tepat|lancar|sistematis)$/i, '')
     .replace(/\s+/g, ' ')
     .trim();
-  if (buangKerja) {
-    s = s.replace(/^(?:memahami|mengenal|mengetahui|menjelaskan|mengidentifikasi|menerapkan|mempraktikkan|menguasai|menyebutkan|menganalisis|membedakan|menunjukkan|membaca|menghafal|capaian)\s+/i, '').trim();
+
+  var rxAwal = /^(?:(?:peserta didik|siswa|santri|anak)\s+|(?:lebih|dapat|mampu|bisa)\s+|(?:dan|serta|atau)\s+|(?:memahami|mengenal|mengetahui|menjelaskan|mengidentifikasi|mengindentifikasi|menerapkan|mempraktikkan|mempraktekkan|menguasai|menyebutkan|menganalisis|membedakan|menunjukkan|mengamalkan|mempelajari|mendalami|mengerti|capaian|materi|tentang|mengenai)\s+)/i;
+  var rxAwalPenuh = /^(?:(?:membaca|menghafal|menghapalkan|menulis|mengetik|memformat|mengolah|membuat|menyusun|menggunakan)\s+|(?:satu|dua|tiga|empat|lima|enam|tujuh|delapan|sembilan|sepuluh|\d+)\s+(?:macam|jenis|bagian)?\s*)/i;
+
+  var ubah = true;
+  while (ubah) {
+    ubah = false;
+    var m1 = s.match(rxAwal);
+    if (m1 && s.length - m1[0].length >= 5) {
+      s = s.slice(m1[0].length).trim();
+      ubah = true;
+      continue;
+    }
+    var mBil = s.match(/^(?:satu|dua|tiga|empat|lima|enam|tujuh|delapan|sembilan|sepuluh|\d+)\s+(?:macam\s+|jenis\s+|bagian\s+)?(?=(?:hukum|kaidah|syarat|rukun|sifat|huruf|bacaan|pembagian|tingkatan|mad)\b)/i);
+    if (mBil && s.length - mBil[0].length >= 6) {
+      s = s.slice(mBil[0].length).trim();
+      ubah = true;
+      continue;
+    }
+    if (ringkasPenuh) {
+      var m2 = s.match(rxAwalPenuh);
+      if (m2 && s.length - m2[0].length >= 6) {
+        s = s.slice(m2[0].length).trim();
+        ubah = true;
+      }
+    }
   }
-  return s;
+  return kecilAwal(s);
 }
 function potongKata(s, maks) {
   if (s.length <= maks) return s;
   var komaIdx = s.indexOf(',');
-  if (komaIdx >= 10 && komaIdx <= maks) s = s.slice(0, komaIdx).trim();
+  if (komaIdx >= 12 && komaIdx <= maks) s = s.slice(0, komaIdx).trim();
   if (s.length <= maks) return s.replace(/[,;:\-\s]+$/, '');
-  var p = s.slice(0, Math.max(10, maks));
+  var p = s.slice(0, Math.max(12, maks));
   var sp = p.lastIndexOf(' ');
   if (sp > 6) p = p.slice(0, sp);
   p = p.replace(/[,;:\-\s]+$/, '');
-  var gantung = /\s+(?:\d+|dan|atau|serta|yang|di|ke|dari|pada|untuk|dalam|dengan|secara|menggunakan|melalui|sebagai|bagi|tentang|mengenai|wa|macam|jenis|bagian|hukum|rukun|syarat|cara|poin|hal|kaidah|pembagian|tingkatan|huruf|bacaan|sifat|macam-macam|jenis-jenis|hukum-hukum)$/i;
+  var gantung = /\s+(?:\d+|satu|dua|tiga|empat|lima|enam|tujuh|delapan|sembilan|sepuluh|dan|atau|serta|yang|di|ke|dari|pada|untuk|dalam|dengan|secara|menggunakan|melalui|sebagai|bagi|tentang|mengenai|wa|macam|jenis|bagian|hukum|rukun|syarat|cara|poin|hal|kaidah|pembagian|tingkatan|huruf|bacaan|sifat|menerapkan|mempraktikkan|memahami|mengenal|menjelaskan|mengidentifikasi|mengindentifikasi)$/i;
   while (gantung.test(p)) {
     var baru = p.replace(gantung, '').replace(/[,;:\-\s]+$/, '');
     if (baru.length < 4) break;
