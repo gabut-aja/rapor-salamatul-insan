@@ -303,6 +303,26 @@ table.rp th{border-bottom:2px solid #C8962E}
   .rapor-kertas,.rapor-kertas *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   table.rp tr{page-break-inside:avoid}
 }
+table.leger{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}
+table.leger th,table.leger td{padding:8px 8px;border-bottom:1px solid var(--line2);border-right:1px solid var(--line2);text-align:center;vertical-align:middle}
+table.leger thead th{background:#F5F3EE;font-size:11.5px;font-weight:700;color:var(--muted);line-height:1.25;position:sticky;top:0;z-index:2;min-width:56px}
+table.leger th.kol-no,table.leger td.kol-no{position:sticky;left:0;z-index:1;background:#fff;width:36px;min-width:36px}
+table.leger th.kol-nama,table.leger td.kol-nama{position:sticky;left:36px;z-index:1;background:#fff;text-align:left;min-width:175px;border-right:2px solid var(--line)}
+table.leger thead th.kol-no,table.leger thead th.kol-nama{background:#F5F3EE;z-index:3}
+table.leger tbody tr:hover td{background:#FAF8F3}
+table.leger tbody tr:hover td.kol-no,table.leger tbody tr:hover td.kol-nama{background:#FAF8F3}
+table.leger td.bawah-kkm{background:var(--merah-soft);color:var(--merah);font-weight:700}
+table.leger tfoot td{background:#F5F3EE;font-weight:700;border-top:2px solid var(--line);font-size:12.5px}
+table.leger tfoot td.kol-no,table.leger tfoot td.kol-nama{background:#F5F3EE}
+.leger-cetak{width:210mm;margin:0 auto;padding:10mm;background:#fff;color:#111;font-family:Inter,Arial,sans-serif;font-size:9px;box-sizing:border-box}
+.leger-cetak h2{margin:0 0 2px;font-size:13px;text-align:center;letter-spacing:.4px}
+.leger-cetak .sub{text-align:center;font-size:9.5px;color:#444;margin-bottom:8px}
+.leger-cetak table{width:100%;border-collapse:collapse;font-size:8.5px}
+.leger-cetak th,.leger-cetak td{border:1px solid #888;padding:3px 3px;text-align:center}
+.leger-cetak thead th{background:#16302A;color:#fff;font-weight:700;line-height:1.2}
+.leger-cetak td.kiri{text-align:left;white-space:nowrap}
+.leger-cetak td.bawah{background:#FDECEC;color:#A12622;font-weight:700}
+.leger-cetak tfoot td{background:#EEECE5;font-weight:700}
 </style>
 </head>
 <body>
@@ -1885,7 +1905,221 @@ function htmlKesantrian(r, p) {
 /* ======================================================================
    RAPOR (semua guru; catatan: kepala sekolah & wali kelas)
    ====================================================================== */
-var R = { pilih: null, lembar: 'akademik' };
+var R = { pilih: null, lembar: 'akademik', urutLeger: 'nama', cariLeger: '' };
+
+function olahDataLeger(d) {
+  var p = d.pengaturan || {};
+  var kkm = Number(p.kkm || 75);
+  var mapelList = [];
+  var adaMapel = {};
+  (d.rapor || []).forEach(function (r) {
+    (r.kelompok || []).forEach(function (g) {
+      (g.mapel || []).forEach(function (m) {
+        if (!adaMapel[m.id]) {
+          adaMapel[m.id] = true;
+          mapelList.push({ id: m.id, nama: m.nama, jenis: m.jenis || '', kelompok: g.nama });
+        }
+      });
+    });
+  });
+  mapelList.forEach(function (mp) {
+    var punyaAngka = (d.rapor || []).some(function (r) {
+      var found = null;
+      (r.kelompok || []).forEach(function (g) { (g.mapel || []).forEach(function (m) { if (m.id === mp.id) found = m; }); });
+      return found && found.na !== null && found.na !== undefined;
+    });
+    mp.isEkskul = mp.jenis === 'ekskul' || (!punyaAngka && /ekskul|ekstrakurikuler/i.test(mp.kelompok || ''));
+  });
+
+  var baris = (d.rapor || []).map(function (r, idx) {
+    var byId = {};
+    (r.kelompok || []).forEach(function (g) { (g.mapel || []).forEach(function (m) { byId[m.id] = m; }); });
+    var jumlah = 0, cnt = 0, bawahKkm = 0;
+    mapelList.forEach(function (mp) {
+      var m = byId[mp.id];
+      if (!mp.isEkskul && m && m.na !== null && m.na !== undefined) {
+        jumlah += m.na;
+        cnt++;
+        if (m.na < kkm) bawahKkm++;
+      }
+    });
+    var rata = cnt ? jumlah / cnt : null;
+    return { urutAsli: idx + 1, rapor: r, santri: r.santri, byId: byId, jumlah: cnt ? jumlah : null, rata: rata, cnt: cnt, bawahKkm: bawahKkm, rank: null };
+  });
+
+  var urutRank = baris.filter(function (b) { return b.rata !== null; }).slice().sort(function (a, b) {
+    if (Math.abs(b.rata - a.rata) > 1e-6) return b.rata - a.rata;
+    return (b.jumlah || 0) - (a.jumlah || 0);
+  });
+  urutRank.forEach(function (b, i) {
+    if (i > 0 && Math.abs(urutRank[i - 1].rata - b.rata) < 1e-6 && urutRank[i - 1].jumlah === b.jumlah) b.rank = urutRank[i - 1].rank;
+    else b.rank = i + 1;
+  });
+
+  var statMapel = {};
+  mapelList.forEach(function (mp) {
+    if (mp.isEkskul) return;
+    var vals = [];
+    baris.forEach(function (b) { var m = b.byId[mp.id]; if (m && m.na !== null && m.na !== undefined) vals.push(m.na); });
+    if (vals.length) {
+      var sum = vals.reduce(function (a, v) { return a + v; }, 0);
+      statMapel[mp.id] = { rata: sum / vals.length, max: Math.max.apply(null, vals), min: Math.min.apply(null, vals) };
+    }
+  });
+  var rataValid = baris.filter(function (b) { return b.rata !== null; }).map(function (b) { return b.rata; });
+  var rataKelas = rataValid.length ? rataValid.reduce(function (a, v) { return a + v; }, 0) / rataValid.length : null;
+  var maxRata = rataValid.length ? Math.max.apply(null, rataValid) : null;
+  var minRata = rataValid.length ? Math.min.apply(null, rataValid) : null;
+  var jmlBawahKkm = baris.filter(function (b) { return b.bawahKkm > 0; }).length;
+  return { kkm: kkm, mapel: mapelList, baris: baris, statMapel: statMapel, rataKelas: rataKelas, maxRata: maxRata, minRata: minRata, jmlBawahKkm: jmlBawahKkm };
+}
+
+function singkatMapel(nama) {
+  var s = String(nama || '').trim();
+  var peta = {
+    "Tahfizhul Qur'an": 'Tahfizh',
+    'Informasi Teknologi': 'IT',
+    'Informasi dan Teknologi': 'IT',
+    'Aqidah Manhaj': 'Aqidah',
+    'Aqidah/Manhaj': 'Aqidah',
+    'Adab Akhlak': 'Adab',
+    'Adab/Akhlak': 'Adab',
+    'Tahsin/Tajwid': 'Tahsin',
+    'Durusullughah': 'Durus',
+    'Durusullughoh': 'Durus',
+    "Ta'bir Qira'ah": "Ta'bir",
+    'Bela Diri (Karate)': 'Beladiri'
+  };
+  return peta[s] || (s.length > 12 ? s.slice(0, 11) + '…' : s);
+}
+
+function htmlLeger(d) {
+  var L = olahDataLeger(d);
+  var q = String(R.cariLeger || '').trim().toLowerCase();
+  var list = L.baris.filter(function (b) { return !q || b.santri.nama.toLowerCase().indexOf(q) >= 0; });
+  if (R.urutLeger === 'rank') {
+    list = list.slice().sort(function (a, b) {
+      if (a.rank === null && b.rank === null) return a.urutAsli - b.urutAsli;
+      if (a.rank === null) return 1;
+      if (b.rank === null) return -1;
+      return a.rank !== b.rank ? a.rank - b.rank : a.urutAsli - b.urutAsli;
+    });
+  }
+  var ringkas = '<div class="grid4" style="margin-bottom:12px">' +
+    '<div class="kartu stat"><div class="muted kecil">Jumlah santri</div><div class="angka">' + L.baris.length + '</div><div class="muted kecil">Kelas ' + esc(d.pengaturan.kelas || '') + '</div></div>' +
+    '<div class="kartu stat utama"><div class="muted kecil">Rata-rata kelas</div><div class="angka">' + (L.rataKelas === null ? '—' : koma(L.rataKelas)) + '</div><div class="muted kecil">KKM ' + L.kkm + '</div></div>' +
+    '<div class="kartu stat"><div class="muted kecil">Rata-rata tertinggi</div><div class="angka">' + (L.maxRata === null ? '—' : koma(L.maxRata)) + '</div><div class="muted kecil">Terendah: ' + (L.minRata === null ? '—' : koma(L.minRata)) + '</div></div>' +
+    '<div class="kartu stat"><div class="muted kecil">Ada nilai &lt; KKM</div><div class="angka" style="color:' + (L.jmlBawahKkm ? 'var(--merah)' : 'var(--hijau)') + '">' + L.jmlBawahKkm + '</div><div class="muted kecil">santri</div></div></div>';
+
+  var kontrol = '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--line2)">' +
+    '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">' +
+    '<input id="lgCari" class="inp" style="width:210px;height:36px" placeholder="Cari nama santri…" value="' + esc(R.cariLeger) + '">' +
+    '<select id="lgUrut" class="sel" style="height:36px" aria-label="Urutan leger">' +
+      '<option value="nama"' + (R.urutLeger === 'nama' ? ' selected' : '') + '>Urut Abjad (No)</option>' +
+      '<option value="rank"' + (R.urutLeger === 'rank' ? ' selected' : '') + '>Urut Peringkat (Tertinggi)</option>' +
+    '</select>' +
+    '<span class="muted kecil">Klik nama santri untuk buka rapornya</span></div>' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+    '<button class="btn polos kecil" id="lgCsv">Unduh Excel (CSV)</button>' +
+    '<button class="btn garis kecil" id="lgCetak">Cetak leger</button></div></div>';
+
+  var thead = '<tr><th class="kol-no">No</th><th class="kol-nama">Nama Santri</th>' +
+    L.mapel.map(function (mp) {
+      return '<th title="' + esc(mp.nama) + '">' + esc(singkatMapel(mp.nama)) + (mp.isEkskul ? '<br><span style="font-weight:400;font-size:10px">(Eks)</span>' : '') + '</th>';
+    }).join('') +
+    '<th>Jumlah</th><th>Rata²</th><th>Rank</th><th title="Sakit / Izin / Tanpa Keterangan">S/I/A</th></tr>';
+
+  var tbody = list.length ? list.map(function (b, i) {
+    var selMapel = L.mapel.map(function (mp) {
+      var m = b.byId[mp.id];
+      if (!m) return '<td class="muted">—</td>';
+      if (mp.isEkskul) {
+        return '<td>' + (m.predikat ? '<span class="pred ' + esc(m.predikat) + '">' + esc(m.predikat) + '</span>' : '<span class="muted">—</span>') + '</td>';
+      }
+      if (m.na === null || m.na === undefined) return '<td class="muted">—</td>';
+      return '<td class="' + (m.na < L.kkm ? 'bawah-kkm' : '') + '">' + m.na + '</td>';
+    }).join('');
+    var pr = b.rata === null ? '' : predikat(Math.round(b.rata), L.kkm).huruf;
+    var abs = Math.min(b.rapor.hadir.S, 10) + '/' + Math.min(b.rapor.hadir.I, 5) + '/' + Math.min(b.rapor.hadir.A, 2);
+    return '<tr><td class="kol-no muted">' + (R.urutLeger === 'rank' ? (i + 1) : b.urutAsli) + '</td>' +
+      '<td class="kol-nama"><button type="button" class="nama-btn" data-buka-santri="' + esc(b.santri.id) + '">' + esc(b.santri.nama) + '</button></td>' +
+      selMapel +
+      '<td style="font-weight:600">' + (b.jumlah === null ? '—' : b.jumlah) + '</td>' +
+      '<td style="font-weight:700;white-space:nowrap">' + (b.rata === null ? '—' : koma(b.rata) + ' <span class="pred ' + pr + '" style="width:22px;height:20px;font-size:11px">' + pr + '</span>') + '</td>' +
+      '<td>' + (b.rank === null ? '—' : (b.rank <= 3 ? '<span class="pill hijau">#' + b.rank + '</span>' : '#' + b.rank)) + '</td>' +
+      '<td class="muted" style="white-space:nowrap;font-size:12px">' + abs + '</td></tr>';
+  }).join('') : '<tr><td colspan="' + (L.mapel.length + 6) + '" class="kosong">Tidak ada santri yang cocok.</td></tr>';
+
+  var barisStat = function (label, key, fmt) {
+    return '<tr><td class="kol-no"></td><td class="kol-nama">' + label + '</td>' +
+      L.mapel.map(function (mp) {
+        var st = L.statMapel[mp.id];
+        return '<td>' + (st ? fmt(st[key]) : '—') + '</td>';
+      }).join('') +
+      '<td>—</td><td>' + (key === 'rata' ? (L.rataKelas === null ? '—' : koma(L.rataKelas)) : key === 'max' ? (L.maxRata === null ? '—' : koma(L.maxRata)) : (L.minRata === null ? '—' : koma(L.minRata))) + '</td><td>—</td><td>—</td></tr>';
+  };
+  var tfoot = barisStat('Rata-rata Kelas', 'rata', koma) +
+    barisStat('Nilai Tertinggi', 'max', function (v) { return String(v); }) +
+    barisStat('Nilai Terendah', 'min', function (v) { return String(v); });
+
+  return ringkas + '<div class="kartu" style="overflow:hidden">' + kontrol +
+    '<div class="gulir" style="max-height:70vh;overflow:auto"><table class="leger"><thead>' + thead + '</thead><tbody>' + tbody + '</tbody><tfoot>' + tfoot + '</tfoot></table></div></div>';
+}
+
+function unduhCsvLeger(d) {
+  var L = olahDataLeger(d);
+  var sel = function (v) { var s = String(v == null ? '' : v); return /[",;\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  var rows = [['No', 'NIS', 'Nama Santri'].concat(L.mapel.map(function (m) { return m.nama; })).concat(['Jumlah', 'Rata-rata', 'Predikat', 'Peringkat', 'Sakit', 'Izin', 'Alpha'])];
+  L.baris.forEach(function (b) {
+    var pr = b.rata === null ? '' : predikat(Math.round(b.rata), L.kkm).huruf;
+    rows.push([b.urutAsli, b.santri.nis || '', b.santri.nama].concat(L.mapel.map(function (mp) {
+      var m = b.byId[mp.id];
+      if (!m) return '';
+      return mp.isEkskul ? (m.predikat || '') : (m.na === null || m.na === undefined ? '' : m.na);
+    })).concat([b.jumlah === null ? '' : b.jumlah, b.rata === null ? '' : b.rata.toFixed(1), pr, b.rank || '', Math.min(b.rapor.hadir.S, 10), Math.min(b.rapor.hadir.I, 5), Math.min(b.rapor.hadir.A, 2)]));
+  });
+  var csv = '\uFEFF' + rows.map(function (r) { return r.map(sel).join(','); }).join('\r\n');
+  var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'Leger-Nilai-Kelas-' + (d.pengaturan.kelas || 'X') + '-' + (d.pengaturan.semester || 'Ganjil') + '.csv';
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+}
+
+function cetakLeger(d) {
+  var L = olahDataLeger(d);
+  var p = d.pengaturan || {};
+  var list = R.urutLeger === 'rank' ? L.baris.slice().sort(function (a, b) {
+    if (a.rank === null && b.rank === null) return a.urutAsli - b.urutAsli;
+    if (a.rank === null) return 1;
+    if (b.rank === null) return -1;
+    return a.rank !== b.rank ? a.rank - b.rank : a.urutAsli - b.urutAsli;
+  }) : L.baris;
+  var th = '<tr><th style="width:18px">No</th><th style="text-align:left">Nama Santri</th>' +
+    L.mapel.map(function (mp) { return '<th>' + esc(singkatMapel(mp.nama)) + '</th>'; }).join('') +
+    '<th>Jml</th><th>Rata²</th><th>Rank</th></tr>';
+  var tb = list.map(function (b, i) {
+    return '<tr><td>' + (R.urutLeger === 'rank' ? (i + 1) : b.urutAsli) + '</td><td class="kiri">' + esc(b.santri.nama) + '</td>' +
+      L.mapel.map(function (mp) {
+        var m = b.byId[mp.id];
+        if (!m) return '<td>-</td>';
+        if (mp.isEkskul) return '<td>' + esc(m.predikat || '-') + '</td>';
+        if (m.na === null || m.na === undefined) return '<td>-</td>';
+        return '<td' + (m.na < L.kkm ? ' class="bawah"' : '') + '>' + m.na + '</td>';
+      }).join('') +
+      '<td><b>' + (b.jumlah === null ? '-' : b.jumlah) + '</b></td><td><b>' + (b.rata === null ? '-' : koma(b.rata)) + '</b></td><td>' + (b.rank || '-') + '</td></tr>';
+  }).join('');
+  var tf = '<tr><td></td><td class="kiri">Rata-rata Kelas</td>' +
+    L.mapel.map(function (mp) { var st = L.statMapel[mp.id]; return '<td>' + (st ? koma(st.rata) : '-') + '</td>'; }).join('') +
+    '<td>-</td><td>' + (L.rataKelas === null ? '-' : koma(L.rataKelas)) + '</td><td>-</td></tr>';
+  $('areaCetak').innerHTML = '<div class="leger-cetak"><h2>LEGER NILAI RAPOR SANTRI</h2>' +
+    '<div class="sub">' + esc(p.nama_pondok || 'Pondok Pesantren Tahfidz dan IT Salamatul Insan') + ' • Kelas ' + esc(p.kelas || '') + ' • Semester ' + esc(p.semester || '') + ' ' + esc(p.tahun_pelajaran || '') + ' • KKM ' + L.kkm + '</div>' +
+    '<table><thead>' + th + '</thead><tbody>' + tb + '</tbody><tfoot>' + tf + '</tfoot></table>' +
+    '<div style="display:flex;justify-content:space-between;margin-top:14px;font-size:9px"><div>Wali Kelas,<br><br><br><b>' + esc(p.wali_kelas || '..............................') + '</b></div>' +
+    '<div style="text-align:right">' + esc(p.kota_ttd || 'Ciampea') + ', ' + esc(p.tanggal_rapor || '20 Desember 2026') + '<br>Kepala Sekolah,<br><br><br><b>' + esc(p.pimpinan || '..............................') + '</b></div></div></div>';
+  setTimeout(function () { window.print(); }, 150);
+}
+
 function halRapor(k) {
   // Rapor semua santri diambil sekali (dan di-cache), jadi pindah santri tidak perlu ke server lagi.
   panggil('rapor', { santri_id: 'semua' }).then(function (d) {
@@ -1895,15 +2129,36 @@ function halRapor(k) {
       var data = d;
       var r = data.rapor.filter(function (x) { return x.santri.id === R.pilih; })[0];
       var idx = d.daftarSantri.map(function (s) { return s.id; }).indexOf(R.pilih);
+      var modeSemua = R.lembar === 'semua';
       // Catatan boleh diisi kepala sekolah atau wali kelas santri ini (tidak ikut kunci nilai).
       var bisaCat = S.user.peran === 'admin' || String(data.pengaturan['wali_kelas_' + r.santri.kelas] || '') === S.user.id;
+      var tabBar = '<div class="tab" style="align-self:flex-start">' +
+        LEMBAR.map(function (l) { return '<button type="button" data-lembar="' + l[0] + '" class="' + (l[0] === R.lembar ? 'aktif' : '') + '">' + l[1] + '</button>'; }).join('') +
+        '<button type="button" data-lembar="semua" class="' + (modeSemua ? 'aktif' : '') + '">Semua Santri (' + d.daftarSantri.length + ')</button></div>';
+
+      if (modeSemua) {
+        k.innerHTML = kepala('Rapor / ' + semesterLabel(), 'Rapor Santri',
+          '<button class="btn" id="rpSemua">Cetak semua rapor (' + d.daftarSantri.length + ')</button>') +
+          '<div style="display:flex;flex-direction:column;gap:12px">' + tabBar + htmlLeger(data) + '</div>';
+        k.querySelectorAll('[data-lembar]').forEach(function (b) { b.onclick = function () { R.lembar = b.dataset.lembar; tampil(); }; });
+        $('rpSemua').onclick = function () { cetak(d.rapor, data.pengaturan); };
+        $('lgUrut').onchange = function () { R.urutLeger = this.value; tampil(); };
+        $('lgCari').oninput = function () { R.cariLeger = this.value; var pos = this.selectionStart; tampil(); var inp = $('lgCari'); if (inp) { inp.focus(); inp.setSelectionRange(pos, pos); } };
+        $('lgCsv').onclick = function () { unduhCsvLeger(data); };
+        $('lgCetak').onclick = function () { cetakLeger(data); };
+        k.querySelectorAll('[data-buka-santri]').forEach(function (b) {
+          b.onclick = function () { R.pilih = b.dataset.bukaSantri; R.lembar = 'akademik'; tampil(); };
+        });
+        return;
+      }
+
       k.innerHTML = kepala('Rapor / ' + semesterLabel(), 'Rapor Santri',
         '<button class="btn polos" id="rpSebelum"' + (idx <= 0 ? ' disabled' : '') + ' aria-label="Santri sebelumnya">‹</button>' +
         '<select id="rpSantri" class="sel" aria-label="Pilih santri">' + d.daftarSantri.map(function (s, i) { return '<option value="' + s.id + '"' + (s.id === R.pilih ? ' selected' : '') + '>' + (i + 1) + '. ' + esc(s.nama) + '</option>'; }).join('') + '</select>' +
         '<button class="btn polos" id="rpSesudah"' + (idx >= d.daftarSantri.length - 1 ? ' disabled' : '') + ' aria-label="Santri berikutnya">›</button>' +
         '<button class="btn garis" id="rpCetak">Cetak rapor ini</button><button class="btn" id="rpSemua">Cetak semua (' + d.daftarSantri.length + ')</button>') +
         '<div class="dua-kolom"><div class="utama-kol" style="overflow-x:auto;display:flex;flex-direction:column;gap:12px">' +
-        '<div class="tab" style="align-self:flex-start">' + LEMBAR.map(function (l) { return '<button type="button" data-lembar="' + l[0] + '" class="' + (l[0] === R.lembar ? 'aktif' : '') + '">' + l[1] + '</button>'; }).join('') + '</div>' +
+        tabBar +
         LEMBAR.filter(function (l) { return l[0] === R.lembar; })[0][2](r, data.pengaturan) + '</div>' +
         '<aside class="sisi"><div class="kartu kartu-isi" style="display:flex;flex-direction:column;gap:12px"><h2>Catatan wali kelas</h2>' +
         '<textarea id="rpCatatan" class="inp" rows="6" placeholder="Kosongkan untuk memakai catatan otomatis"' + (bisaCat ? '' : ' disabled') + '>' + esc(r.catatan) + '</textarea>' +
@@ -1917,7 +2172,7 @@ function halRapor(k) {
       $('rpSebelum').onclick = function () { R.pilih = d.daftarSantri[idx - 1].id; tampil(); };
       $('rpSesudah').onclick = function () { R.pilih = d.daftarSantri[idx + 1].id; tampil(); };
       $('rpCetak').onclick = function () { cetak([r], data.pengaturan); };
-      $('rpSemua').onclick = function () { cetak(d.rapor, d.pengaturan); };
+      $('rpSemua').onclick = function () { cetak(d.rapor, data.pengaturan); };
       if (bisaCat) sisaHuruf($('rpCatatan'), MAKS.catatan);
       if ($('rpSimpanCat')) $('rpSimpanCat').onclick = function () {
         var teks = $('rpCatatan').value, tombol = this;
